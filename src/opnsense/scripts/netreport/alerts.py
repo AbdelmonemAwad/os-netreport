@@ -75,6 +75,10 @@ Taken from os-xgs-npu, when it is installed (neither existing is normal):
     /var/db/os-xgs-npu/anomaly/alerts.jsonl - one {"id", "at", "host", "kind", "message", "source"} a
     line, "id" counting up from 1 and never reused: what is above the last id sent is sent; ids all
     below it mean the file was started again, and it is read from 0.
+
+Taken from os-quota, when it is installed: /var/db/os-quota/alerts/*.json - a quota near its limit,
+and over it - in the same form as os-xgs-npu's alert files and taken the same way, under the same
+setting ("Alerts from other XGS plugins").
 """
 
 import datetime
@@ -1634,7 +1638,14 @@ def collect_c2(settings, state, now):
 
 XGS_OUTBOX = '/var/db/os-xgs-npu/alerts'
 XGS_ANOMALY = '/var/db/os-xgs-npu/anomaly/alerts.jsonl'
+QUOTA_OUTBOX = '/var/db/os-quota/alerts'       # os-quota's: a quota near its limit, and over it
 OUTBOX_MAX_AGE = 86400
+
+
+def outboxes():
+    """(the directory, the state's key for its failing files) of each outbox, os-xgs-npu's first: read
+    at the call, so a test can move them"""
+    return [(XGS_OUTBOX, 'outbox_failing'), (QUOTA_OUTBOX, 'quota_failing')]
 
 
 def time_of(value, default):
@@ -1726,29 +1737,33 @@ def remove_same(path, info):
         return False
 
 
-def outbox_files(state):
-    """(the new files, the failing ones) of the outbox, by name; the failing ones are kept in the state"""
+def outbox_files(state, directory=None, key='outbox_failing'):
+    """(the new files, the failing ones) of an outbox - os-xgs-npu's unless another is named - by name;
+    the failing ones are kept in the state under key, one key an outbox, as two may hold one name"""
+    directory = XGS_OUTBOX if directory is None else directory
     st = state.get('xgs')
-    failing = st.get('outbox_failing') if isinstance(st.get('outbox_failing'), dict) else {}
-    if not os.path.isdir(XGS_OUTBOX):
-        st.pop('outbox_failing', None)
+    failing = st.get(key) if isinstance(st.get(key), dict) else {}
+    if not os.path.isdir(directory):
+        st.pop(key, None)
         return [], []
-    names = sorted(n for n in os.listdir(XGS_OUTBOX) if n.endswith('.json'))
-    st['outbox_failing'] = failing = {n: t for n, t in failing.items() if n in names}
+    names = sorted(n for n in os.listdir(directory) if n.endswith('.json'))
+    st[key] = failing = {n: t for n, t in failing.items() if n in names}
     return [n for n in names if n not in failing], [n for n in names if n in failing]
 
 
-def collect_xgs_outbox(settings, state, now, send, names):
+def collect_xgs_outbox(settings, state, now, send, names, directory=None, key='outbox_failing'):
     """(a) one JSON file per alert - {"source", "kind", "at", "subject", "text", "facts"} - taken and
     removed once a channel has it; kept while every channel fails and tried again each minute,
     silently, and dropped after 24 hours. A file is removed only when it was sent or is 24 hours
     old: one held at the collector's cap waits for the next minute. A retry is tried only while the
-    cap leaves room (collect_xgs() runs the new files and the retries apart)."""
+    cap leaves room (collect_xgs() runs the new files and the retries apart). os-xgs-npu's outbox, or
+    another of outboxes() with its own key."""
     if not names:
         return
-    failing = state.get('xgs').setdefault('outbox_failing', {})
+    directory = XGS_OUTBOX if directory is None else directory
+    failing = state.get('xgs').setdefault(key, {})
     for name in names:
-        path = os.path.join(XGS_OUTBOX, name)
+        path = os.path.join(directory, name)
         shown = nr.no_surrogates(name)      # a name that is not UTF-8 holds surrogates (Python's surrogateescape)
         item, info = read_outbox(path)
         if info is None:
@@ -1767,7 +1782,7 @@ def collect_xgs_outbox(settings, state, now, send, names):
                                  facts, at=time_of(item.get('at'), mtime), now=now, quiet=0, priority='high',
                                  tags=['warning'], record=retried(retry), defer=True)
             except Exception as exc:
-                nr.log(f'{XGS_OUTBOX}/{shown} could not be sent: {exc}')
+                nr.log(f'{directory}/{shown} could not be sent: {exc}')
                 results = None
             if was_sent(results):
                 failing.pop(name, None)
@@ -1779,7 +1794,7 @@ def collect_xgs_outbox(settings, state, now, send, names):
             failing.pop(name, None)
             if remove_same(path, info):
                 dropped(str(item.get('subject') or shown) if isinstance(item, dict) else shown,
-                        f'{XGS_OUTBOX}/{shown} dropped: not sent within 24 hours')
+                        f'{directory}/{shown} dropped: not sent within 24 hours')
 
 
 PENDING_MAX = 1000              # anomalies kept for a retry at most
@@ -1918,11 +1933,14 @@ def collect_xgs(settings, state, now):
     state.get('xgs')
     send = wanted(settings, 'xgs_alert')
     # what is new before any retry, so that retries that keep failing cannot take the cap every
-    # minute: the new files, the new anomalies, then the files and the anomalies tried again
-    new_files, failing_files = outbox_files(state)
-    collect_xgs_outbox(settings, state, now, send, new_files)
+    # minute: the new files of each outbox, the new anomalies, then the files and the anomalies tried
+    # again
+    files = [(directory, key) + outbox_files(state, directory, key) for directory, key in outboxes()]
+    for directory, key, new_files, _ in files:
+        collect_xgs_outbox(settings, state, now, send, new_files, directory, key)
     old = collect_xgs_anomaly(settings, state, now, send, first)
-    collect_xgs_outbox(settings, state, now, send, failing_files)
+    for directory, key, _, failing_files in files:
+        collect_xgs_outbox(settings, state, now, send, failing_files, directory, key)
     retry_anomalies(settings, state, now, send, old)
 
 

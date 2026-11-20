@@ -122,7 +122,7 @@ off). They are written in the *Alert language*, with times in the firewall's loc
 | VPN tunnel down / back | An IPsec connection has no IKE session ESTABLISHED with a child SA INSTALLED (one still connecting, a peer that does not answer, is not up), a WireGuard peer's last handshake is 180 seconds old or older, an OpenVPN instance configured and enabled is not running (it exited, and took its management socket with it), its socket refuses, or a client instance is not connected; a server that is not running or refuses takes its clients down with it, and a client that left its server is down - with the same two reads as the gateways. A connection that has not been up since the plugin started following it is not reported down; a command that fails is unknown, never down. | `vpn_alert` (on) |
 | Hardware watchdog reset | os-watchdog recorded that the hardware watchdog caused the last restart (`/var/db/os-watchdog/reset-reason.json`): its field `watchdog` true, where the record has the field (false is another cause, null that it cannot tell: no alert), or else bit 25 among the record's bits; one alert per boot, with the reasons. It is kept until a channel takes it - tried again each minute, and dropped after 24 hours - so that one tried before the WAN is up after the restart is not lost. | `watchdog_alert` (on) |
 | Command-and-control list | A device of the firewall's own networks (IPv4 or IPv6) tried to reach an address on a command-and-control list that os-blocklists blocks with its log on, on its rule `Block Lists: blocklists_<id> out` or `... from inside` (a connection to one of the firewall's own addresses, which a list may hold, is not counted); one alert the first time an address is seen, with its name and MAC where they are known, the list, the destination and the time. The device is also listed in the report's security section. | `c2_alert` (on) |
-| From other XGS plugins | What os-xgs-npu leaves for this plugin (below). | `xgs_alert` (on) |
+| From other XGS plugins | What os-xgs-npu and os-quota leave for this plugin (below): os-quota's when a quota comes near its limit and when it goes over. | `xgs_alert` (on) |
 | New device | A device joined the local network for the first time (within five minutes). | `new_device_alert` (on) |
 
 Each collector's first run only records where things are (log offsets, states, the last id), so
@@ -213,6 +213,9 @@ os-xgs-npu's alert files go once each (a file is removed once sent), and its ano
 
 ### Files shared with other plugins
 
+- **Taken from os-quota** (none existing is normal): `/var/db/os-quota/alerts/*.json`, a quota near its
+  limit or over it, one alert a file in the same form as os-xgs-npu's below, taken the same way and under
+  the same setting; its failing files are kept apart from os-xgs-npu's, as the two may hold one name.
 - **Taken from os-xgs-npu** (neither existing is normal):
   - `/var/db/os-xgs-npu/alerts/*.json`, one alert a file
     (`{"source", "kind", "at", "subject", "text", "facts"}`): sent, then removed; kept while every
