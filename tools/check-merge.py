@@ -10,8 +10,8 @@ OPNsense keeps its own words. On its own, that rule also kept the plugin's first
 string on every firewall that had merged it (issue 27); so the merge records what it wrote, and
 an entry that still holds exactly that text takes the correction. This checks both halves with
 the script's own catalogue reader and writer, and reads the result back through Python's
-gettext. It needs no OPNsense: the catalogue, the strings and the record are made up in a
-temporary directory.
+gettext, and that the record is written 0640. It needs no OPNsense: the catalogue, the
+strings and the record are made up in a temporary directory.
 
     tools/check-merge.py
 
@@ -100,5 +100,21 @@ with tempfile.TemporaryDirectory() as tmp:
                'Netzwerkbericht')
     expect("the record holds the correction, and only what is still the plugin's", record(),
            {'de_DE': {'Network Report': 'Netzwerkbericht'}})
+
+    # The record is root's, beside the history: 0640 whatever the umask of whoever runs the merge
+    # (a hand install's shell, the boot hook, pkg). Each run corrects the string, so each rewrites
+    # the record. POSIX modes only; Windows has none to check.
+    if os.name == 'posix':
+        for umask in (0o022, 0o077):
+            old_umask = os.umask(umask)
+            try:
+                plugin['Network Report'] = 'Netzwerkbericht %03o' % umask
+                expect('a correction under umask %03o' % umask, run(plugin), '0 1')
+            finally:
+                os.umask(old_umask)
+            expect('the record is 0640 under umask %03o' % umask, '%04o' % (os.stat(merge.OWNED).st_mode & 0o777),
+                   '0640')
+        plugin['Network Report'] = 'Netzwerkbericht'
+        expect('and back to the wording before', run(plugin), '0 1')
 
 sys.exit(1 if problems else 0)

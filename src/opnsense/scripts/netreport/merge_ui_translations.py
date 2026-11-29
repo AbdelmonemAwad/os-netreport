@@ -102,11 +102,14 @@ def read_owned():
 
 def write_owned(owned):
     """replaced whole, like a catalog; a hand install can get here before anything has made the
-    directory, so it is made at the 0750 pkg/post-install.sh gives it"""
+    directory, so it is made at the 0750 pkg/post-install.sh gives it. The file is made 0640 (the
+    directory's bits less execute) whatever the umask of whoever runs this: left to the umask, one
+    firewall had it at 0640 and then, after a hand install, at 0644."""
     os.makedirs(os.path.dirname(OWNED), mode=0o750, exist_ok=True)
     tmp = OWNED + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump(owned, fh, indent=1, ensure_ascii=False, sort_keys=True)
+    os.chmod(tmp, 0o640)
     os.replace(tmp, OWNED)
 
 
