@@ -43,7 +43,9 @@ import sys
 LOCALE_DIR = '/usr/local/share/locale'
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'i18n', 'ui')
 # What this script wrote into each catalog, {locale: {msgid: text}}. In the plugin's state
-# directory, which an upgrade and a reinstall keep; the uninstallers remove this file.
+# directory, which an upgrade, a removal and a reinstall all keep: a removal leaves the strings
+# in the catalogs, so it leaves their record too, and a later install still knows them for its
+# own and can correct them.
 OWNED = '/var/db/netreport/i18n-owned.json'
 
 

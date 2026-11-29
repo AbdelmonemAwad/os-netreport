@@ -10,8 +10,9 @@ OPNsense keeps its own words. On its own, that rule also kept the plugin's first
 string on every firewall that had merged it (issue 27); so the merge records what it wrote, and
 an entry that still holds exactly that text takes the correction. This checks both halves with
 the script's own catalogue reader and writer, and reads the result back through Python's
-gettext, and that the record is written 0640. It needs no OPNsense: the catalogue, the
-strings and the record are made up in a temporary directory.
+gettext; and that the record is written 0640 and that neither uninstaller deletes it, since the
+strings it names stay in the catalogues after a removal. It needs no OPNsense: the catalogue,
+the strings and the record are made up in a temporary directory.
 
     tools/check-merge.py
 
@@ -116,5 +117,26 @@ with tempfile.TemporaryDirectory() as tmp:
                    '0640')
         plugin['Network Report'] = 'Netzwerkbericht'
         expect('and back to the wording before', run(plugin), '0 1')
+
+    # A removal and a reinstall. The uninstallers leave the strings in the catalogues. Without
+    # their record, as the uninstallers once deleted it, the reinstall cannot tell its own string
+    # from OPNsense's and leaves it as it finds it; with the record kept, it corrects it.
+    kept = record()
+    expect('the record holds the string the first install wrote', kept,
+           {'de_DE': {'Network Report': 'Netzwerkbericht'}})
+    os.unlink(merge.OWNED)
+    plugin['Network Report'] = 'Bericht \u00fcber das Netzwerk'
+    expect('without the record, a reinstall leaves its own earlier string as it is', run(plugin), '0 0')
+    merge.write_owned(kept)
+    expect('with the record kept across the removal, the reinstall corrects it', run(plugin), '0 1')
+    expect('and the record names the correction', record(),
+           {'de_DE': {'Network Report': 'Bericht \u00fcber das Netzwerk'}})
+
+# Neither uninstaller deletes the record (a comment may name it; a command may not).
+here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+for script in ('install/uninstall.sh', 'pkg/post-deinstall.sh'):
+    with open(os.path.join(here, script), encoding='utf-8') as fh:
+        commands = [line for line in fh if line.strip() and not line.lstrip().startswith('#')]
+    expect(script + ' keeps the record', [line.strip() for line in commands if 'i18n-owned' in line], [])
 
 sys.exit(1 if problems else 0)

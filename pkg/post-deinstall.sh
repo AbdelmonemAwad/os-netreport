@@ -8,7 +8,7 @@
 # pkg has already removed every file the package owns, including the cron line in
 # /usr/local/etc/cron.d/netreport and the boot hook, and every directory under them that
 # it created and that is now empty. What is left is what pkg cannot know about: the entry
-# this plugin made in config.xml, the GUI's caches, and the merge's record.
+# this plugin made in config.xml, the GUI's caches, and two files of the plugin's state.
 
 # Take the plugin back out of config.xml's system/firmware/plugins. Left in, it would be a
 # plugin OPNsense believes it is managing and cannot find, and the next plugin sync would
@@ -28,12 +28,6 @@ rm -f /usr/local/opnsense/mvc/app/models/OPNsense/NetReport/Menu/Menu.xml
 rmdir /usr/local/opnsense/mvc/app/models/OPNsense/NetReport/Menu \
     /usr/local/opnsense/mvc/app/models/OPNsense/NetReport 2> /dev/null || true
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /tmp/opnsense_menu_cache.xml
-
-# The record of what merge_ui_translations.py wrote into the GUI catalogues, kept beside the
-# history but not part of it. The strings themselves stay (see the end); a reinstall without
-# the record leaves them as it finds them, as on a machine merged before there was a record,
-# until opnsense-lang replaces the catalogues.
-rm -f /var/db/netreport/i18n-owned.json
 
 # The alerts' places in the logs they follow (alerts.py): a later install starts from where the
 # logs are then, and does not send what was written while the plugin was away.
@@ -64,5 +58,9 @@ fi
 #   opnsense-lang, which owns those files, replaces them outright. There is no supported
 #   way to take one string back out of a compiled .mo, which is why this does not try.
 #   Until then pkg check -s opnsense-lang will name each altered catalogue; that is the
-#   hand installation's doing as much as the package's, and it is not a fault.
+#   hand installation's doing as much as the package's, and it is not a fault. Their
+#   record, /var/db/netreport/i18n-owned.json, stays with them: with it a reinstall still
+#   knows those strings for its own and corrects them; without it, it would leave them as
+#   it found them, as on a machine merged before there was a record, until opnsense-lang
+#   replaced the catalogues.
 echo "Network Report removed; the settings in config.xml are kept"

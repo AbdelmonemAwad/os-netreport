@@ -409,8 +409,10 @@ pkg delete os-netreport
 ```
 
 Settings stay in `config.xml` and the history in `/var/db/netreport`, so a reinstall
-picks up where it left off. The alerts' places in the logs (`alerts-state.json`) and
-`infected.json` go with the plugin: a later install starts from where the logs are then.
+picks up where it left off. So do the GUI strings merged into OPNsense's catalogues, and their
+record beside the history (`i18n-owned.json`), so that a reinstall still corrects them. The
+alerts' places in the logs (`alerts-state.json`) and `infected.json` go with the plugin: a later
+install starts from where the logs are then.
 
 ### What a package outside the OPNsense repository does not get
 
