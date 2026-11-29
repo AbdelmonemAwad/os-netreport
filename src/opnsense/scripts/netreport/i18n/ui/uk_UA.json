@@ -184,5 +184,6 @@
  "Backup recipients": "Отримувачі резервної копії",
  "Who receives the backup. Empty: the default recipients above.": "Хто отримує резервну копію. Порожньо: типові отримувачі, вказані вище.",
  "Backup password": "Пароль резервної копії",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Пароль, яким шифрується резервна копія; зберігайте його також деінде, бо без нього резервну копію не відкрити. Зберігається лише на цьому брандмауері. Залиште порожнім, щоб зберегти поточний пароль."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Пароль, яким шифрується резервна копія; зберігайте його також деінде, бо без нього резервну копію не відкрити. Зберігається лише на цьому брандмауері. Залиште порожнім, щоб зберегти поточний пароль.",
+ "When to send": "Коли надсилати"
 }

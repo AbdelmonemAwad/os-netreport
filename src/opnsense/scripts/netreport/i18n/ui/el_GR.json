@@ -184,5 +184,6 @@
  "Backup recipients": "Παραλήπτες αντιγράφου ασφαλείας",
  "Who receives the backup. Empty: the default recipients above.": "Ποιος λαμβάνει το αντίγραφο ασφαλείας. Κενό: οι προεπιλεγμένοι παραλήπτες παραπάνω.",
  "Backup password": "Κωδικός αντιγράφου ασφαλείας",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Ο κωδικός με τον οποίο κρυπτογραφείται το αντίγραφο ασφαλείας· φυλάξτε τον και κάπου αλλού, γιατί χωρίς αυτόν το αντίγραφο ασφαλείας δεν ανοίγει. Αποθηκεύεται μόνο σε αυτό το τείχος προστασίας. Αφήστε κενό για να διατηρηθεί ο τρέχων κωδικός."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Ο κωδικός με τον οποίο κρυπτογραφείται το αντίγραφο ασφαλείας· φυλάξτε τον και κάπου αλλού, γιατί χωρίς αυτόν το αντίγραφο ασφαλείας δεν ανοίγει. Αποθηκεύεται μόνο σε αυτό το τείχος προστασίας. Αφήστε κενό για να διατηρηθεί ο τρέχων κωδικός.",
+ "When to send": "Πότε αποστέλλεται"
 }

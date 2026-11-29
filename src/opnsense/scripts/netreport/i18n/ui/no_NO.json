@@ -184,5 +184,6 @@
  "Backup recipients": "Mottakere av sikkerhetskopien",
  "Who receives the backup. Empty: the default recipients above.": "Hvem som mottar sikkerhetskopien. Tomt: standardmottakerne ovenfor.",
  "Backup password": "Passord for sikkerhetskopien",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Passordet sikkerhetskopien krypteres med; ta vare på det et annet sted også, for uten det kan sikkerhetskopien ikke åpnes. Lagres bare på denne brannmuren. La stå tomt for å beholde nåværende passord."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Passordet sikkerhetskopien krypteres med; ta vare på det et annet sted også, for uten det kan sikkerhetskopien ikke åpnes. Lagres bare på denne brannmuren. La stå tomt for å beholde nåværende passord.",
+ "When to send": "Når det sendes"
 }

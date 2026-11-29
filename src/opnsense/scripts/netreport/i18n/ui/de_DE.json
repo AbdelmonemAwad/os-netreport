@@ -184,5 +184,6 @@
  "Backup recipients": "Empfänger der Sicherung",
  "Who receives the backup. Empty: the default recipients above.": "Wer die Sicherung erhält. Leer: die Standardempfänger oben.",
  "Backup password": "Sicherungspasswort",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Das Passwort, mit dem die Sicherung verschlüsselt wird; bewahren Sie es auch an anderer Stelle auf, denn ohne es lässt sich die Sicherung nicht öffnen. Wird nur auf dieser Firewall gespeichert. Leer lassen, um das aktuelle Passwort beizubehalten."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Das Passwort, mit dem die Sicherung verschlüsselt wird; bewahren Sie es auch an anderer Stelle auf, denn ohne es lässt sich die Sicherung nicht öffnen. Wird nur auf dieser Firewall gespeichert. Leer lassen, um das aktuelle Passwort beizubehalten.",
+ "When to send": "Wann senden"
 }

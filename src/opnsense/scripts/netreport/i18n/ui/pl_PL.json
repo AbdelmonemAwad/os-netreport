@@ -184,5 +184,6 @@
  "Backup recipients": "Odbiorcy kopii zapasowej",
  "Who receives the backup. Empty: the default recipients above.": "Kto otrzymuje kopię zapasową. Puste: domyślni odbiorcy powyżej.",
  "Backup password": "Hasło kopii zapasowej",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Hasło, którym szyfrowana jest kopia zapasowa; przechowuj je także w innym miejscu, bo bez niego kopii zapasowej nie da się otworzyć. Przechowywane tylko na tej zaporze. Pozostaw puste, aby zachować obecne hasło."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Hasło, którym szyfrowana jest kopia zapasowa; przechowuj je także w innym miejscu, bo bez niego kopii zapasowej nie da się otworzyć. Przechowywane tylko na tej zaporze. Pozostaw puste, aby zachować obecne hasło.",
+ "When to send": "Kiedy wysyłać"
 }

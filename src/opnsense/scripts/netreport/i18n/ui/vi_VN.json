@@ -184,5 +184,6 @@
  "Backup recipients": "Người nhận bản sao lưu",
  "Who receives the backup. Empty: the default recipients above.": "Người nhận bản sao lưu. Để trống: dùng người nhận mặc định ở trên.",
  "Backup password": "Mật khẩu sao lưu",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Mật khẩu dùng để mã hóa bản sao lưu; hãy cất giữ nó ở nơi khác nữa, vì không có nó thì không mở được bản sao lưu. Chỉ lưu trên tường lửa này. Để trống để giữ mật khẩu hiện tại."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Mật khẩu dùng để mã hóa bản sao lưu; hãy cất giữ nó ở nơi khác nữa, vì không có nó thì không mở được bản sao lưu. Chỉ lưu trên tường lửa này. Để trống để giữ mật khẩu hiện tại.",
+ "When to send": "Thời điểm gửi"
 }

@@ -21,7 +21,7 @@
     </field>
     <field>
         <type>header</type>
-        <label>When</label>
+        <label>When to send</label>
     </field>
     <field>
         <id>schedule.frequency</id>
