@@ -184,5 +184,6 @@
  "Backup recipients": "Destinataires de la sauvegarde",
  "Who receives the backup. Empty: the default recipients above.": "Qui reçoit la sauvegarde. Vide : les destinataires par défaut ci-dessus.",
  "Backup password": "Mot de passe de la sauvegarde",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Le mot de passe avec lequel la sauvegarde est chiffrée ; conservez-le aussi ailleurs, car sans lui la sauvegarde ne peut pas être ouverte. Stocké uniquement sur ce pare-feu. Laissez vide pour conserver le mot de passe actuel."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Le mot de passe avec lequel la sauvegarde est chiffrée ; conservez-le aussi ailleurs, car sans lui la sauvegarde ne peut pas être ouverte. Stocké uniquement sur ce pare-feu. Laissez vide pour conserver le mot de passe actuel.",
+ "When to send": "Quand envoyer"
 }

@@ -184,5 +184,6 @@
  "Backup recipients": "Příjemci zálohy",
  "Who receives the backup. Empty: the default recipients above.": "Kdo zálohu dostane. Prázdné: výchozí příjemci výše.",
  "Backup password": "Heslo zálohy",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Heslo, kterým je záloha zašifrována; uschovejte si ho i jinde, protože bez něj zálohu nelze otevřít. Uloženo pouze na tomto firewallu. Ponechte prázdné pro zachování současného hesla."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Heslo, kterým je záloha zašifrována; uschovejte si ho i jinde, protože bez něj zálohu nelze otevřít. Uloženo pouze na tomto firewallu. Ponechte prázdné pro zachování současného hesla.",
+ "When to send": "Kdy odeslat"
 }

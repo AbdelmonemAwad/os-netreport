@@ -184,5 +184,6 @@
  "Backup recipients",
  "Who receives the backup. Empty: the default recipients above.",
  "Backup password",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.",
+ "When to send"
 ]

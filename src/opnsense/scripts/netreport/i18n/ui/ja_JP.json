@@ -184,5 +184,6 @@
  "Backup recipients": "バックアップの宛先",
  "Who receives the backup. Empty: the default recipients above.": "バックアップを受け取る宛先。空欄：上の既定の宛先。",
  "Backup password": "バックアップのパスワード",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "バックアップの暗号化に使うパスワードです。これがないとバックアップを開けないため、別の場所にも控えておいてください。このファイアウォールにのみ保存されます。空欄の場合は現在のパスワードを維持します。"
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "バックアップの暗号化に使うパスワードです。これがないとバックアップを開けないため、別の場所にも控えておいてください。このファイアウォールにのみ保存されます。空欄の場合は現在のパスワードを維持します。",
+ "When to send": "送信のタイミング"
 }

@@ -184,5 +184,6 @@
  "Backup recipients": "備份收件人",
  "Who receives the backup. Empty: the default recipients above.": "接收備份的人。留空：使用上方的預設收件人。",
  "Backup password": "備份密碼",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "用來加密備份的密碼；請另外妥善保存一份，因為沒有它就無法開啟備份。僅儲存在此防火牆上。留空則保留目前的密碼。"
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "用來加密備份的密碼；請另外妥善保存一份，因為沒有它就無法開啟備份。僅儲存在此防火牆上。留空則保留目前的密碼。",
+ "When to send": "傳送時間"
 }

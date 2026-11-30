@@ -15,8 +15,9 @@ rm -f /usr/local/etc/rc.syshook.d/start/60-netreport
 rm -f /usr/local/share/pkg/triggers/os-netreport.ucl
 rm -f /usr/local/opnsense/service/conf/actions.d/actions_netreport.conf
 rm -rf /usr/local/opnsense/scripts/netreport
-# the merge's record of the GUI strings it wrote; the history beside it in /var/db/netreport stays
-rm -f /var/db/netreport/i18n-owned.json
+# /var/db/netreport/i18n-owned.json, the merge's record of the GUI strings it wrote, stays with the
+# history: the strings stay in the catalogues, and with their record a later install still corrects
+# them; without it, it would leave them as it found them until an OPNsense update replaced them
 # the alerts' places in the logs they follow (alerts.py): a later install starts from where the logs
 # are then, and does not send what was written while this plugin was away
 rm -f /var/db/netreport/alerts-state.json

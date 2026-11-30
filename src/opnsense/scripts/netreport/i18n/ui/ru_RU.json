@@ -184,5 +184,6 @@
  "Backup recipients": "Получатели резервной копии",
  "Who receives the backup. Empty: the default recipients above.": "Кто получает резервную копию. Пусто: получатели по умолчанию, указанные выше.",
  "Backup password": "Пароль резервной копии",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Пароль, которым шифруется резервная копия; храните его также в другом месте, так как без него резервную копию не открыть. Хранится только на этом межсетевом экране. Оставьте пустым, чтобы сохранить текущий пароль."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Пароль, которым шифруется резервная копия; храните его также в другом месте, так как без него резервную копию не открыть. Хранится только на этом межсетевом экране. Оставьте пустым, чтобы сохранить текущий пароль.",
+ "When to send": "Когда отправлять"
 }

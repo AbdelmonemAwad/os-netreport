@@ -184,5 +184,6 @@
  "Backup recipients": "Destinatários da cópia de segurança",
  "Who receives the backup. Empty: the default recipients above.": "Quem recebe a cópia de segurança. Vazio: os destinatários predefinidos acima.",
  "Backup password": "Palavra-passe da cópia de segurança",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "A palavra-passe com que a cópia de segurança é encriptada; guarde-a também noutro sítio, pois sem ela a cópia de segurança não pode ser aberta. Guardada apenas nesta firewall. Deixe vazio para manter a palavra-passe atual."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "A palavra-passe com que a cópia de segurança é encriptada; guarde-a também noutro sítio, pois sem ela a cópia de segurança não pode ser aberta. Guardada apenas nesta firewall. Deixe vazio para manter a palavra-passe atual.",
+ "When to send": "Quando enviar"
 }

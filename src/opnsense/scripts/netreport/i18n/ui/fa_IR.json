@@ -184,5 +184,6 @@
  "Backup recipients": "گیرندگان پشتیبان",
  "Who receives the backup. Empty: the default recipients above.": "چه کسی پشتیبان را دریافت می‌کند. خالی: گیرندگان پیش‌فرض بالا.",
  "Backup password": "گذرواژه پشتیبان",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "گذرواژه‌ای که پشتیبان با آن رمزگذاری می‌شود؛ آن را جای دیگری هم نگه دارید، چون بدون آن پشتیبان باز نمی‌شود. فقط روی همین فایروال ذخیره می‌شود. برای حفظ گذرواژه فعلی خالی بگذارید."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "گذرواژه‌ای که پشتیبان با آن رمزگذاری می‌شود؛ آن را جای دیگری هم نگه دارید، چون بدون آن پشتیبان باز نمی‌شود. فقط روی همین فایروال ذخیره می‌شود. برای حفظ گذرواژه فعلی خالی بگذارید.",
+ "When to send": "زمان ارسال"
 }

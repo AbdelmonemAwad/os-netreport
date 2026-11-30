@@ -28,7 +28,7 @@ Tested on OPNsense 26.7.
 
 *A daily report (sample data).*
 
-<p align="center"><b>Contents:</b> <a href="#what-is-in-a-report">What is in a report</a> &middot; <a href="#features">Features</a> &middot; <a href="#alerts">Alerts</a> &middot; <a href="#screenshots">Screenshots</a> &middot; <a href="#where-the-data-comes-from">Where the data comes from</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#how-it-works">How it works</a> &middot; <a href="#translations">Translations</a> &middot; <a href="#known-limitations">Known limitations</a> &middot; <a href="#in-the-xgs-image">In the XGS image</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#license">License</a></p>
+<p align="center"><b>Contents:</b> <a href="#what-is-in-a-report">What is in a report</a> &middot; <a href="#features">Features</a> &middot; <a href="#alerts">Alerts</a> &middot; <a href="#screenshots">Screenshots</a> &middot; <a href="#where-the-data-comes-from">Where the data comes from</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#how-it-works">How it works</a> &middot; <a href="#translations">Translations</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#known-limitations">Known limitations</a> &middot; <a href="#in-the-xgs-image">In the XGS image</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#license">License</a></p>
 
 ## What is in a report
 
@@ -409,8 +409,10 @@ pkg delete os-netreport
 ```
 
 Settings stay in `config.xml` and the history in `/var/db/netreport`, so a reinstall
-picks up where it left off. The alerts' places in the logs (`alerts-state.json`) and
-`infected.json` go with the plugin: a later install starts from where the logs are then.
+picks up where it left off. So do the GUI strings merged into OPNsense's catalogues, and their
+record beside the history (`i18n-owned.json`), so that a reinstall still corrects them. The
+alerts' places in the logs (`alerts-state.json`) and `infected.json` go with the plugin: a later
+install starts from where the logs are then.
 
 ### What a package outside the OPNsense repository does not get
 
@@ -454,6 +456,58 @@ English and Arabic are complete and in daily use. The other languages are first 
 would benefit from a native speaker's review; corrections are welcome as pull requests.
 `install/check_i18n.py` checks that every language file has the same keys and placeholders as
 the English one.
+
+## What is tested
+
+The schedule dialog's first heading, **When to send**, and the merge record kept on removal
+(#28), on the second XGS 3300 with OPNsense 26.7.9_1. The plugin was removed with its installed
+version's own `install/uninstall.sh`, then installed from a `git archive` of the branch with
+`install/install.sh`, with opnsense-arabic's branch for the Arabic catalogue.
+
+On 2026-11-29, 20:41-21:05 UTC:
+
+- **Before.** `schedule.xml` named the heading `When`, a word OPNsense's catalogues hold for the
+  time column of its NTP page. The dialog's heading, as the page's controller builds it, was
+  English in Japanese (`When`), and in Simplified and Traditional Chinese it read as "last
+  received" and "elapsed time (When)". `When to send` was in 0 of the 20 catalogues.
+- **The install.** rc 0 in 15 s, "translated strings added: 19, corrected: 0", config.xml
+  unchanged. The Arabic catalogue came from opnsense-arabic's branch.
+- **After.** `When to send` is in all 20 catalogues, in each with the wording of `i18n/ui` (and
+  of opnsense-arabic for Arabic); `gettext` gives it in Japanese, both Chinese, German and
+  Arabic, and the dialog's three headings are translated in those five. Entry by entry, each
+  of the 19 catalogues the plugin merges into gained one entry and changed none; OPNsense's own
+  `When` is the same in all 20 before and after.
+- **A second install.** "added: 0, corrected: 0", the catalogues unchanged.
+- **The page.** `/ui/netreport` answers 302 to the sign-in page before and after, never 500. The 8
+  configd actions and `actions_netreport.conf` are unchanged, no error was logged, and the
+  scheduler ran under the new install.
+
+On 2026-11-30, 01:09-01:14 UTC, after the merge record's two changes:
+
+- **Its mode.** Written anew by the install while it was absent: mode 0640, root:wheel, 1035 B, the
+  19 locales of `When to send`. The same code writing into a scratch path gave 0640 under umask
+  000, 022 and 077.
+- **Removal.** `install/uninstall.sh` exited 0 and left none of the plugin's 14 paths; the record
+  stayed byte for byte (same md5, mode 0640), and so did the merged strings.
+- **Reinstall.** "added: 0, corrected: 0", the record not rewritten.
+- The points of 2026-11-29 again: the same results, the page answering 302 after the install and
+  after the reinstall.
+
+Both times the appliance was put back as found and the project's `verify.sh` gave 10 passed, 0
+failed, 1 worth a look.
+
+Measured, not changed by this plugin: Norwegian (`no_NO`) has no locale in the base system of
+OPNsense 26.7.9_1 (`setlocale` fails), so the page is in English there, though its catalogue
+holds `When to send`.
+
+Not tested:
+
+- the dialog seen in a browser in Japanese, Chinese and Arabic: it is photographed at a later
+  sitting with a signed-in browser;
+- removal by `pkg delete` (`pkg/post-deinstall.sh`, changed the same way as `uninstall.sh`): only
+  the hand installation ran, as the package is built at the release;
+- the XGS 136 and a plain OPNsense without os-xgs-npu: this change was run on the second XGS 3300
+  only.
 
 ## Known limitations
 

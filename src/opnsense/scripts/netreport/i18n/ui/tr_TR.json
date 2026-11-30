@@ -184,5 +184,6 @@
  "Backup recipients": "Yedek alıcıları",
  "Who receives the backup. Empty: the default recipients above.": "Yedeği kimin alacağı. Boş: yukarıdaki varsayılan alıcılar.",
  "Backup password": "Yedek parolası",
- "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Yedeğin şifrelendiği parola; başka bir yerde de saklayın, çünkü o olmadan yedek açılamaz. Yalnızca bu güvenlik duvarında saklanır. Mevcut parolayı korumak için boş bırakın."
+ "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Yedeğin şifrelendiği parola; başka bir yerde de saklayın, çünkü o olmadan yedek açılamaz. Yalnızca bu güvenlik duvarında saklanır. Mevcut parolayı korumak için boş bırakın.",
+ "When to send": "Ne zaman gönderilir"
 }
