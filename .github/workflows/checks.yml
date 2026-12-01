@@ -120,11 +120,15 @@ jobs:
           # at boot, pkg/ is run by pkg(8) as root in the middle of an install or a
           # removal, and tools/ is run on the firewall by whoever is building a package.
           # Every one of them is a place where a syntax error is found too late.
+          # Each file's result counts: under bash -e a failing left side of && does not stop the step,
+          # so 'sh -n "$f" && echo' failed only when the last file failed.
+          rc=0
           for f in install/*.sh tools/*.sh pkg/*.sh src/etc/rc.d/* src/etc/rc.syshook.d/**/*; do
             [ -f "$f" ] || continue
             head -n1 "$f" | grep -q '^#!' || continue
-            sh -n "$f" && echo "ok $f"
+            if sh -n "$f"; then echo "ok $f"; else echo "FAILED $f"; rc=1; fi
           done
+          exit $rc
 
   privacy:
     name: nothing private
@@ -194,3 +198,15 @@ jobs:
       # else (issue 27). Run on a catalogue made up for it, with no OPNsense needed.
       - name: A corrected translation replaces the merge's own text and nothing else
         run: python3 tools/check-merge.py
+
+  # What this plugin relies on in OPNsense - contract.json at the repository's root: the files, the
+  # classes and their methods, the configd actions, the hooks and the config.xml paths it uses - read
+  # against opnsense/core and opnsense/plugins at the release os-xgs-npu's compat.json records, and its
+  # classes loaded by PHP against theirs. os-xgs-npu's plugin-contract workflow, the same for every plugin.
+  contract:
+    uses: AbdelmonemAwad/os-xgs-npu/.github/workflows/plugin-contract.yml@main
+
+  # The appliance models this plugin's issue forms offer, held to os-xgs-npu's one table of them, and
+  # this repository held to os-xgs-npu's family.json. os-xgs-npu's plugin-family-check workflow.
+  family:
+    uses: AbdelmonemAwad/os-xgs-npu/.github/workflows/plugin-family-check.yml@main
