@@ -1059,6 +1059,7 @@ nr.run = saved_run
 
 alerts.XGS_OUTBOX = os.path.join(TOP, 'xgs', 'alerts')
 alerts.XGS_ANOMALY = os.path.join(TOP, 'xgs', 'anomaly', 'alerts.jsonl')
+alerts.QUOTA_OUTBOX = os.path.join(TOP, 'quota', 'alerts')
 reset()
 check('XGS: neither directory: nothing, and no error', sent_by(alerts.collect_xgs), [])
 state = alerts.State()                  # the anomaly file's first run is the one that finds it
@@ -1205,6 +1206,47 @@ check('XGS: a file replaced while it was sent is not removed', ([s['subject'] fo
 check('XGS: ... and the new one goes the next minute', ([s['subject'] for s in sent_by(alerts.collect_xgs)],
                                                        os.listdir(alerts.XGS_OUTBOX)),
       (['Example second alert, written while the first was sent'], []))
+
+
+# os-quota's outbox: taken as os-xgs-npu's is, under the same setting, its failing files kept apart
+def quota_outbox(name, **item):
+    record = {'source': 'os-quota', 'kind': 'quota', 'at': stamp(CLOCK), 'subject': 'Near its quota: user example',
+              'text': 'user example has used 80 % of its quota this cycle.', 'facts': {'event': 'near', 'percent': 80}}
+    record.update(item)
+    path = os.path.join(alerts.QUOTA_OUTBOX, name)
+    alerts.save_json(path, record)
+    os.utime(path, (CLOCK, CLOCK))
+
+
+reset()
+quota_outbox('quota-1-near.json')
+outbox('quota-1-near.json', subject='Example NPU fault of the same name')
+sent = sent_by(alerts.collect_xgs)
+check('os-quota: its alert file sent as it is, beside os-xgs-npu\'s of the same name',
+      sorted((s['kind'], s['subject'], s['facts'].get('source')) for s in sent),
+      [('npu_fault', 'Example NPU fault of the same name', 'os-xgs-npu'), ('quota', 'Near its quota: user example', 'os-quota')])
+check('os-quota: removed once sent, os-xgs-npu\'s too', (os.listdir(alerts.QUOTA_OUTBOX), os.listdir(alerts.XGS_OUTBOX)), ([], []))
+GENERAL['xgs_alert'] = '0'
+quota_outbox('quota-2-over.json', subject='Over its quota, blocked: user example')
+check('os-quota: with xgs_alert off, nothing is sent and the file waits',
+      (sent_by(alerts.collect_xgs), os.listdir(alerts.QUOTA_OUTBOX)), ([], ['quota-2-over.json']))
+GENERAL['xgs_alert'] = '1'
+GENERAL.update(alert_webhook_url=BASE + '/fail', alert_ntfy_server='')
+MAIL['fail'] = 'example mail failure'
+minute(alerts.collect_xgs)
+check('os-quota: every channel failed: kept, and its failure kept under its own key, not os-xgs-npu\'s',
+      (os.listdir(alerts.QUOTA_OUTBOX), sorted(nr.load_json(alerts.STATE_FILE, {})['xgs'].get('quota_failing') or {}),
+       nr.load_json(alerts.STATE_FILE, {})['xgs'].get('outbox_failing') or {}), (['quota-2-over.json'], ['quota-2-over.json'], {}))
+os.utime(os.path.join(alerts.QUOTA_OUTBOX, 'quota-2-over.json'), (CLOCK - 25 * 3600, CLOCK - 25 * 3600))
+minute(alerts.collect_xgs)
+check('os-quota: after 24 hours removed, the history naming its outbox',
+      (os.listdir(alerts.QUOTA_OUTBOX), history()[0]['detail']),
+      ([], '%s/quota-2-over.json dropped: not sent within 24 hours' % alerts.QUOTA_OUTBOX))
+GENERAL.update(alert_webhook_url=BASE + '/hook', alert_ntfy_server=BASE + '/ntfy/')
+reset()
+os.rmdir(alerts.QUOTA_OUTBOX)
+check('os-quota: no outbox, os-quota not installed: nothing, and no error, its key gone',
+      (sent_by(alerts.collect_xgs), 'quota_failing' in nr.load_json(alerts.STATE_FILE, {})['xgs']), ([], False))
 
 # the pass: a cap per collector, a deadline, and no backlog after a pause
 
