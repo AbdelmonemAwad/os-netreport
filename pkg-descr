@@ -11,6 +11,12 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.9
+
+* The schedule dialog's "When to send" heading, and the merge record kept
+  on removal
+* os-quota's alerts sent like os-xgs-npu's
+
 1.0.8
 
 * Phase 2: VPN, web activity by device, applications and mail sections
