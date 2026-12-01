@@ -120,11 +120,15 @@ jobs:
           # at boot, pkg/ is run by pkg(8) as root in the middle of an install or a
           # removal, and tools/ is run on the firewall by whoever is building a package.
           # Every one of them is a place where a syntax error is found too late.
+          # Each file's result counts: under bash -e a failing left side of && does not stop the step,
+          # so 'sh -n "$f" && echo' failed only when the last file failed.
+          rc=0
           for f in install/*.sh tools/*.sh pkg/*.sh src/etc/rc.d/* src/etc/rc.syshook.d/**/*; do
             [ -f "$f" ] || continue
             head -n1 "$f" | grep -q '^#!' || continue
-            sh -n "$f" && echo "ok $f"
+            if sh -n "$f"; then echo "ok $f"; else echo "FAILED $f"; rc=1; fi
           done
+          exit $rc
 
   privacy:
     name: nothing private
