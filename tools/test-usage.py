@@ -13,9 +13,12 @@ appliance does to them: the coprocessor's counts reaching one state of a connect
 and a connection's last counts reaching pf after the transfer ended. The report's figure for the device
 must be the truth to the byte. Beside it: a connection older than the count, counted from its first read
 only; one that began and ended between two reads, whole; the firewall's own connections, never; a port
-forward to a device; a pause and a gap, which start the count again; the rows merged into the hours of
-the firewall's clock; what the report says under the list; and plain OPNsense with NetFlow on its
-local interface, read from NetFlow as before.
+forward to a device; a pause and a gap, which start the count again; a read whose counts were kept and
+whose connections were not, counted once; a network counted later, whole from its own first read; a
+damaged database set aside; the rows merged into the hours of the firewall's clock, and a row at a
+period's edge counted in proportion; what the report says under the list; only the networks a report's
+Devices section needs; and plain OPNsense with NetFlow on its local interface, read from NetFlow as
+before.
 
     python3 tools/test-usage.py         prints one line a check, and exits 1 on any failure
 """
@@ -118,17 +121,29 @@ check('source: os-xgs-npu installed - pf\'s states, NetFlow on or not', nr.usage
       'states')
 check('hardware counted: os-xgs-npu with "Count hardware traffic in pf" as it comes (on)',
       nr.hardware_counted(settings('bridge0', '<XGS><general><offload>1</offload></general></XGS>')), True)
-check('hardware counted: and off', nr.hardware_counted(settings('bridge0', '<XGS><general><count_to_pf>0</count_to_pf>'
-                                                                          '</general></XGS>')), False)
+check('hardware counted: and off, offload and flow maker as they come (on)',
+      nr.hardware_counted(settings('bridge0', '<XGS><general><count_to_pf>0</count_to_pf></general></XGS>')), False)
+check('hardware counted: off with offload off - nothing in hardware, no note',
+      nr.hardware_counted(settings('bridge0', '<XGS><general><count_to_pf>0</count_to_pf><offload>0</offload>'
+                                              '<flow_auto>1</flow_auto></general></XGS>')), True)
+check('hardware counted: off with the flow maker off - nothing in hardware, no note',
+      nr.hardware_counted(settings('bridge0', '<XGS><general><count_to_pf>0</count_to_pf><offload>1</offload>'
+                                              '<flow_auto>0</flow_auto></general></XGS>')), True)
 nr.XGS_SCRIPTS = saved_xgs
 check('hardware counted: no os-xgs-npu, nothing in hardware', nr.hardware_counted(settings('bridge0')), True)
 check('the firewall\'s own addresses, virtual ones too, from ifconfig', nr.own_addresses(),
       {'203.0.113.2', '192.168.1.1', '192.168.1.2', 'fe80::1', '127.0.0.1'})
-SCHED_OPT2 = '<schedule uuid="s1"><enabled>1</enabled><filter_interface>opt2</filter_interface></schedule>'
-check('the networks counted: the local one, and a schedule\'s other interface',
-      [str(n) for n in nr.usage_networks(settings('bridge0', '', SCHED_OPT2))], ['192.168.1.0/24', '192.0.2.0/24'])
+LAN_NET = '192.168.1.0/24'
+SCHED_LOCAL = '<schedule uuid="s0"><enabled>1</enabled><sections>summary,devices</sections></schedule>'
+SCHED_OPT2 = '<schedule uuid="s1"><enabled>0</enabled><filter_interface>opt2</filter_interface></schedule>'
+SCHED_NO_DEVICES = '<schedule uuid="s2"><enabled>1</enabled><sections>summary,dns</sections></schedule>'
+check('the networks counted: a schedule with the Devices section on the local network, and one - off, every section '
+      'its own - on another interface',
+      [str(n) for n in nr.usage_networks(settings('bridge0', '', SCHED_LOCAL + SCHED_OPT2))], [LAN_NET, '192.0.2.0/24'])
+check('the networks counted: none where no report has the Devices section - nothing is read',
+      (nr.usage_networks(settings('bridge0', '', SCHED_NO_DEVICES)), nr.usage_networks(settings('bridge0'))), ([], []))
 check('the networks counted: none where every report takes NetFlow\'s',
-      nr.usage_networks(settings('igb1', NETFLOW_ON)), [])
+      nr.usage_networks(settings('igb1', NETFLOW_ON, SCHED_LOCAL)), [])
 
 # ---------------------------------------------------------------- pf's states, as 26.7 writes them
 
@@ -230,13 +245,13 @@ def truth(at):
 
 
 READS = [T0 + 5, T0 + 65, T0 + 125, T0 + 185, T0 + 245, T0 + 305, T0 + 365]
-s = settings('bridge0')
+s = settings('bridge0', '', SCHED_LOCAL)
 saved_states = usage.pf_states
 for at in READS:
     usage.pf_states = lambda at=at: iter((other(at) + truth(at)).splitlines(True))
     last = nr.count_usage(s, now=at)
 usage.pf_states = saved_states
-check('the reads: the count whole from the first', usage.since(STATE), T0 + 5)
+check('the reads: the count whole from the first', usage.since(STATE, LAN_NET), T0 + 5)
 check('the last read: how many states it read - the older connection\'s 2, the port forward\'s 2, the firewall\'s own 1',
       (last['states'], usage.last_read(STATE).get('states')), (5, 5))
 
@@ -317,21 +332,22 @@ nr.STATE_DIR = saved_dir
 
 # ---------------------------------------------------------------- a pause, a gap
 
-s = settings('igb1', NETFLOW_ON)
+s = settings('igb1', NETFLOW_ON, SCHED_LOCAL)
 check('every report on NetFlow: no read, the count paused', (nr.count_usage(s, now=T0 + 485),
                                                              os.path.exists(usage.paths(STATE)[1])), (None, False))
-s = settings('bridge0')
+s = settings('bridge0', '', SCHED_LOCAL)
 usage.pf_states = lambda: iter(other(T0 + 545).replace('25000:600000', '99000:999000').splitlines(True))
 nr.count_usage(s, now=T0 + 545)
 check('after a pause: the count whole again from the read that finds it on, nothing counted by that read',
-      (usage.since(STATE), nr.top_talkers(s, dt(T0 + 300), dt(T0 + 900), 10, only='192.168.1.30')),
+      (usage.since(STATE, LAN_NET), nr.top_talkers(s, dt(T0 + 300), dt(T0 + 900), 10, only='192.168.1.30')),
       (T0 + 545, [('192.168.1.30', 1000, 50000)]))
 far = T0 + 545 + usage.GAP + 60
 usage.pf_states = lambda: iter(other(far).replace('25000:600000', '199000:1999000').splitlines(True))
 nr.count_usage(s, now=far)
 usage.pf_states = saved_states
 check('after a gap - the firewall off, the scheduler not run - the same',
-      (usage.since(STATE), nr.top_talkers(s, dt(far - 300), dt(far + 300), 10, only='192.168.1.30')), (far, []))
+      (usage.since(STATE, LAN_NET), nr.top_talkers(s, dt(far - 300), dt(far + 300), 10, only='192.168.1.30')),
+      (far, []))
 try:
     usage.pf_states = lambda: (_ for _ in ()).throw(RuntimeError('pfctl -vvs state ended with -9'))
     nr.count_usage(s, now=far + 60)
@@ -340,6 +356,73 @@ except RuntimeError:
     check('a read that could not read pf\'s states fails, and keeps the last read for the next',
           usage.load_snapshot(usage.paths(STATE)[1])['at'], far)
 usage.pf_states = saved_states
+
+# the counts kept and the connections not (a full disk; the process stopped between the two): the next read must
+# not count the same bytes again
+usage.pf_states = lambda: iter(other(far + 60).replace('25000:600000', '200000:2009000').splitlines(True))
+saved_save = usage.save_snapshot
+
+
+def no_space(path, data):
+    raise OSError(28, 'No space left on device')
+
+
+usage.save_snapshot = no_space
+try:
+    nr.count_usage(s, now=far + 60)
+    check('a read whose connections could not be kept fails', False, True)
+except OSError:
+    pass
+usage.save_snapshot = saved_save
+nr.count_usage(s, now=far + 120)
+usage.pf_states = saved_states
+check('the counts kept and the connections not: the next read counts nothing again and begins the count anew',
+      (nr.top_talkers(s, dt(far - 300), dt(far + 600), 10, only='192.168.1.30'), usage.since(STATE, LAN_NET)),
+      ([('192.168.1.30', 1000, 10000)], far + 120))
+
+# each network its own 'since': one counted later - a schedule's Interface added - is whole from its own first read,
+# one no longer counted forgets it, and one counted again begins anew
+usage.pf_states = lambda: iter(other(far + 180).replace('25000:600000', '200000:2009000').splitlines(True))
+both = settings('bridge0', '', SCHED_LOCAL + SCHED_OPT2.replace('<enabled>0</enabled>', '<enabled>1</enabled>'))
+nr.count_usage(both, now=far + 180)
+check('a network counted later: whole from its own first read, the other\'s count goes on',
+      (usage.since(STATE, '192.0.2.0/24'), usage.since(STATE, LAN_NET)), (far + 180, far + 120))
+t = nr.texts('en_US')
+check('a network counted later: its report says so, the other\'s does not',
+      (nr.usage_notes(both.for_interface('opt2'), dt(far), t), nr.usage_notes(both, dt(far + 150), t)),
+      ([t['usage_since'].format(since='⁦%s⁩' % dt(far + 180).strftime('%Y-%m-%d %H:%M'))], []))
+nr.count_usage(s, now=far + 240)
+check('a network no longer counted: its \'since\' gone', usage.since(STATE, '192.0.2.0/24'), None)
+nr.count_usage(both, now=far + 300)
+usage.pf_states = saved_states
+check('a network counted again: whole from that read', usage.since(STATE, '192.0.2.0/24'), far + 300)
+
+# a database file that cannot be read - damaged, or not one - set aside, and the count begins again in a new one
+BAD = os.path.join(TOP, 'bad')
+os.makedirs(BAD)
+with open(usage.paths(BAD)[0], 'wb') as fh:
+    fh.write(b'not a database, ' * 512)
+usage.save_snapshot(usage.paths(BAD)[1], {'at': far, 'conns': {}})
+nets = [ipaddress.ip_network(LAN_NET)]
+try:
+    usage.read(nets, (), BAD, now=far + 60, lines=[])
+    check('a damaged database: the read fails', 'no error', 'an error')
+except RuntimeError as exc:
+    check('a damaged database: the read fails and says it was set aside; the connections forgotten',
+          ('set aside as usage.db.bad' in str(exc), sorted(os.listdir(BAD))), (True, ['usage.db.bad']))
+usage.read(nets, (), BAD, now=far + 120, lines=[])
+check('a damaged database: the next read counts in a new one, whole from there',
+      (usage.since(BAD, LAN_NET), usage.last_read(BAD).get('last')), (far + 120, far + 120))
+JOURNAL = os.path.join(TOP, 'journal')
+os.makedirs(JOURNAL)
+for name in ('usage.db', 'usage.db-journal'):
+    open(os.path.join(JOURNAL, name), 'wb').close()
+usage.set_aside(usage.paths(JOURNAL)[0])
+check('a damaged database set aside with its journal, which a new file must never be given',
+      sorted(os.listdir(JOURNAL)), ['usage.db.bad', 'usage.db.bad-journal'])
+check('a busy database is not damaged', (usage.damaged(usage.sqlite3.OperationalError('database is locked')),
+                                         usage.damaged(usage.sqlite3.DatabaseError('file is not a database'))),
+      (False, True))
 
 # pfctl itself, stood in for by sh: its lines as they come; its failure, and a read that takes too long, an error
 saved_pfctl = usage.PFCTL
@@ -362,8 +445,9 @@ if hasattr(time, 'tzset'):
     for zone, off in (('UTC', 0), ('Asia/Kolkata', 1800), ('Asia/Kathmandu', 2700)):
         os.environ['TZ'] = zone
         time.tzset()
-        path = os.path.join(TOP, 'tidy-%s.db' % zone.replace('/', '-'))
-        db = usage.connect(path)
+        folder = os.path.join(TOP, 'tidy-%s' % zone.replace('/', '-'))
+        os.makedirs(folder)
+        db = usage.connect(usage.paths(folder)[0])
         now = T0 + 10 * 86400
         base = T0 + 5 * 86400                 # old enough to be merged
         with db:
@@ -379,11 +463,36 @@ if hasattr(time, 'tzset'):
         check('tidy (%s): the old rows merged into the hours of the clock, not one byte lost' % zone,
               (usage.local_offset(now), all((a + off) % 3600 == 0 for a in at[:-1]), at[-1], sums),
               (off, True, now - 600, (sum(range(36)), 2 * sum(range(36)))))
+        if zone == 'UTC':
+            # hours 66/132, 210/420 and 354/708, and the recent 5/5: a week's report whose time is half past
+            # takes half of the hour it begins in, not none of it
+            check('a period that begins half way through an hour row: half of that hour counted',
+                  usage.totals(base + 1800, now, folder), {'192.168.1.20': [33 + 210 + 354 + 5, 66 + 420 + 708 + 5],
+                                                           '192.168.1.30': [6 + 12 + 12, 6 + 12 + 12]})
     if saved_tz is None:
         os.environ.pop('TZ', None)
     else:
         os.environ['TZ'] = saved_tz
     time.tzset()
+
+# the 5 minutes a report's time falls in, as reads fill them: what they hold so far is shared by the time read
+EDGE = os.path.join(TOP, 'edge')
+os.makedirs(EDGE)
+db = usage.connect(usage.paths(EDGE)[0])
+with db:
+    usage.add(db, T0, {'192.168.1.20': [1000, 3000]})
+    usage.set_meta(db, 'last', T0 + 120)
+db.close()
+check('a report whose time falls 1 minute into 5 the reads have filled for 2: half of what they hold',
+      usage.totals(T0 - 300, T0 + 60, EDGE), {'192.168.1.20': [500, 1500]})
+db = usage.connect(usage.paths(EDGE)[0])
+with db:
+    usage.set_meta(db, 'last', T0 + 900)
+db.close()
+check('the next report, once the 5 minutes are past: the 4 of them after its start',
+      usage.totals(T0 + 60, T0 + 900, EDGE), {'192.168.1.20': [800, 2400]})
+check('a period on the row\'s edges takes it whole, or none of it',
+      (usage.totals(T0, T0 + 300, EDGE), usage.totals(T0 + 300, T0 + 600, EDGE)), ({'192.168.1.20': [1000, 3000]}, {}))
 
 # ---------------------------------------------------------------- plain OPNsense: NetFlow, as before
 
@@ -425,7 +534,7 @@ saved_count = nr.count_usage
 nr.count_usage = lambda settings, now=None: ORDER.append('count')
 settings('bridge0')
 nr.scheduler()
-check('scheduler: the count before the collectors and the reports', ORDER, ['count', 'collectors'])
+check('scheduler: the collectors, then the count, before the reports', ORDER, ['collectors', 'count'])
 del ORDER[:]
 with open(nr.LOCK_FILE, 'w') as held:
     fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -452,8 +561,10 @@ del ORDER[:]
 nr.count_usage = lambda settings, now=None: ORDER.append('count')
 with open(nr.CONFIG, 'w') as fh:
     fh.write((CONFIG % ('bridge0', '', '')).replace('<enabled>1</enabled>', '<enabled>0</enabled>'))
+had = os.path.exists(usage.paths(STATE)[1])
 nr.scheduler()
-check('scheduler: the plugin off, nothing counted', ORDER, [])
+check('scheduler: the plugin off, nothing counted, and the count paused - it begins again once on',
+      (ORDER, had, os.path.exists(usage.paths(STATE)[1])), ([], True, False))
 nr.count_usage = saved_count
 del sys.modules['alerts']
 

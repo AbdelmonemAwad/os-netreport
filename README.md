@@ -370,20 +370,24 @@ one of two places, chosen for each report's network (the Local network, or a sch
   report was read, and the report showed 0 B for the device on both. os-quota, which counts its
   quotas from pf's states, came within 400 bytes on the first and to the byte on the second.
 
-The count is os-quota's way (its README's "How a host is counted"): once a minute the scheduler
-reads `pfctl -vvs state`; a routed connection's states, one on each interface it crosses, count
-once; what each connection gained since the last read is added to the device at its end - what it
+The plugin counts only the networks a schedule's report lists the heaviest users of - its Devices
+section in it, the schedule on or off - and reads nothing where no report does. The count is
+os-quota's way (its README's "How a host is counted"): once a minute the scheduler reads
+`pfctl -vvs state`, after the alert collectors; a routed connection's states, one on each interface
+it crosses, count once; what each connection gained since the last read is added to the device at its end - what it
 sent is its upload, what it received its download, to and from the firewall itself too; one older
 than the count counts from its first read on, never what it carried before. Where os-xgs-npu is
 installed, pf's states hold what the coprocessor forwarded when its **Count hardware traffic in pf**
-(XGS: Settings) is on, as it is by default; with it off, the report says that a connection in
-hardware is counted for its first packets only.
+(XGS: Settings) is on, as it is by default; with it off while its offload and flow maker are on,
+the report says that a connection in hardware is counted for its first packets only.
 
 The counts are kept in `/var/db/netreport/usage.db` by 5 minutes, merged into the hours of the
-firewall's clock after two days and kept 62 days. Under the list the report says from when the
-count is whole where that is inside the period - its first read, or the first after the plugin was
-off, after every report took NetFlow's figures, or after the firewall was off for more than ten
-minutes - and that nothing was counted yet where nothing was.
+firewall's clock after two days and kept 62 days. Under the list the report says from when its
+network's count is whole where that is inside the period - the first read that counted that
+network, or the first after the plugin was off, after no report needed it, or after the firewall was
+off for more than ten minutes - and that nothing was counted yet where nothing was. A `usage.db` the
+database cannot read is set aside as `usage.db.bad`, with one line in the system log, and the count
+begins again in a new file.
 
 ## Installation
 
@@ -477,8 +481,8 @@ not be updated either. Build a new package from a newer tag and `pkg add -f` it.
 
 - `src/opnsense/scripts/netreport/netreport.py` builds and sends the reports. Cron runs it every
   minute (`/usr/local/etc/cron.d/netreport`); it runs the alert collectors, counts each device's
-  traffic from pf's states where a report takes it from there, sends whatever is due and scans the
-  LAN for new devices every five minutes.
+  traffic from pf's states where a report takes it from there (still while the run before is
+  building its reports), sends whatever is due and scans the LAN for new devices every five minutes.
 - `src/opnsense/scripts/netreport/usage.py` is that count (see [Per-device usage](#per-device-usage)):
   one read of `pfctl -vvs state`, what each device moved since the last one, and the counts a
   report asks for.
@@ -574,6 +578,9 @@ Not tested:
   carried after that read with it: OPNsense keeps a state after its last packet for 20 s (ICMP),
   30 s (a one-way UDP stream), 60 s (UDP both ways) and 90 s (a closed TCP connection) by default,
   so a read a minute sees most connections' ends, not every one.
+- Counted from pf's states, a report whose period begins or ends inside one of the kept rows - 5
+  minutes within two days, an hour after - takes that row in proportion to the part inside the
+  period: a week's or a month's report whose time is not on the hour shares the hour it begins in.
 - The "new device" list relies on the ARP table, so devices that are only on IPv6 are not
   detected.
 - A WireGuard peer counts as up while its last handshake is less than 180 seconds old. A peer

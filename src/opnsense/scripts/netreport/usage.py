@@ -28,13 +28,17 @@ HOW, the way os-quota's states.py and account.py count (`pfctl -vvs state`, its 
   4. what a device sent is its upload, what it received its download, to and from the firewall itself
      too; a connection between two devices counts for each.
 
-The count begins again from the read that finds it on after a pause (the plugin off, no report network
-counted this way, the firewall off for longer than GAP): 'since' says from when it is whole.
+Each network's count is whole from its own 'since': the first read that counted it. It begins again
+for every network after a pause - the plugin off, no report with the heaviest users taking them from
+pf's states, the firewall off for longer than GAP, a read whose counts were kept and whose connections
+were not - and for one network when it is counted again after it was not.
 
 The counts are kept in /var/db/netreport/usage.db by the 5 minutes of the middle of the minute a read
 counted, merged into the hours of the firewall's clock after FINE_DAYS and kept KEEP_DAYS: a report of
-the previous month asked for at the end of this one still has it. The last read's connections are kept
-beside it, in usage-conns.json.
+the previous month asked for at the end of this one still has it. A row at a period's edge counts in
+proportion to the part of its 5 minutes or its hour inside the period (totals()). The last read's
+connections are kept beside it, in usage-conns.json. A file the database cannot read - damaged, or not
+a database - is set aside as usage.db.bad, and the count begins again in a new one.
 
 WHAT A MINUTE MISSES. A state stays in pf after its last packet by OPNsense's default timeouts - 20 s
 for ICMP, 30 s for a one-way UDP stream, 60 s for UDP both ways, 90 s for a closed TCP connection - so a
@@ -246,9 +250,13 @@ def snapshot(conns, before):
 
 def connect(path):
     db = sqlite3.connect(path, timeout=30)
-    db.execute('CREATE TABLE IF NOT EXISTS usage (at INTEGER NOT NULL, address TEXT NOT NULL, down INTEGER NOT NULL, '
-               'up INTEGER NOT NULL, PRIMARY KEY (at, address)) WITHOUT ROWID')
-    db.execute('CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value REAL)')
+    try:
+        db.execute('CREATE TABLE IF NOT EXISTS usage (at INTEGER NOT NULL, address TEXT NOT NULL, '
+                   'down INTEGER NOT NULL, up INTEGER NOT NULL, PRIMARY KEY (at, address)) WITHOUT ROWID')
+        db.execute('CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value REAL)')
+    except BaseException:
+        db.close()
+        raise
     return db
 
 
@@ -276,7 +284,7 @@ def local_offset(at):
 
 def tidy(db, now):
     """The 5-minute rows older than FINE_DAYS merged into the hours of the firewall's clock, and every row
-    older than KEEP_DAYS gone."""
+    older than KEEP_DAYS gone; 'hours_before' says where the hours end."""
     off = local_offset(now)
     cut = int(now) - FINE_DAYS * 86400
     cut -= (cut + off) % HOUR
@@ -287,6 +295,7 @@ def tidy(db, now):
                (off, cut, off))
     db.execute('DELETE FROM usage WHERE at < ? AND (at + ?) % 3600 != 0', (cut, off))
     db.execute('DELETE FROM usage WHERE at < ?', (int(now) - KEEP_DAYS * 86400,))
+    set_meta(db, 'hours_before', cut)
 
 
 def load_snapshot(path):
@@ -317,10 +326,33 @@ def save_snapshot(path, data):
 
 # ---------------------------------------------------------------- a read, a pause, the totals
 
+def damaged(exc):
+    """whether an error of the database says its file is damaged or not a database - not that it is busy"""
+    code = getattr(exc, 'sqlite_errorcode', None)
+    if code is not None:
+        return code & 0xff in (11, 26)          # SQLITE_CORRUPT, SQLITE_NOTADB
+    return type(exc) is sqlite3.DatabaseError   # what Python before 3.11 raises for both
+
+
+def set_aside(db_path):
+    """a damaged database moved out of the way with its journal, which belongs to it alone: a journal
+    left beside a new file of the same name would be played into it"""
+    for suffix in ('', '-journal'):
+        try:
+            os.replace(db_path + suffix, db_path + '.bad' + suffix)
+        except OSError:
+            pass
+
+
 def read(networks, own, folder, now=None, lines=None):
     """One read: what each device moved since the last one added to the 5 minutes of the middle of the
-    interval, the connections kept for the next. Returns {'states', 'connections', 'devices', 'bytes',
-    'since'}; raises when pf's states could not be read whole, and then counts nothing."""
+    interval, the connections kept for the next. Returns {'states', 'connections', 'devices', 'bytes'};
+    raises when pf's states could not be read whole, and then counts nothing.
+
+    The counts are kept first and the connections after: a read that kept the counts and not the
+    connections - a full disk, the process stopped between the two - leaves the next read older
+    connections than the counts, and it begins the count again rather than count the same bytes twice.
+    """
     began = time.monotonic()
     now = time.time() if now is None else now
     db_path, snap_path = paths(folder)
@@ -329,29 +361,43 @@ def read(networks, own, folder, now=None, lines=None):
     last = kept.get('at')
     if not isinstance(last, (int, float)) or now - last > GAP or now < last:
         last = None                     # never read, a pause or a gap, or the clock set back: from here on
-    before = kept.get('conns') if last is not None and isinstance(kept.get('conns'), dict) else {}
     conns, states = parse(pf_states() if lines is None else lines, device)
-    moved = counted(conns, before, last, now, device)
     os.makedirs(folder, exist_ok=True)
-    db = connect(db_path)
     try:
-        with db:
-            if last is None or meta(db, 'since') is None:
-                set_meta(db, 'since', now)
-            mid = (last + now) / 2 if last is not None else now
-            add(db, int(mid // BUCKET * BUCKET), moved)
-            if now - (meta(db, 'tidied') or 0) >= HOUR:
-                tidy(db, now)
-                set_meta(db, 'tidied', now)
-            set_meta(db, 'last', now)
-            set_meta(db, 'seconds', round(time.monotonic() - began, 3))
-            set_meta(db, 'states', states)
-            since = meta(db, 'since')
-    finally:
-        db.close()
+        db = connect(db_path)
+        try:
+            with db:
+                if last is not None and meta(db, 'last') != last:
+                    last = None         # the connections kept are not the counts' last read's
+                before = kept.get('conns') if last is not None and isinstance(kept.get('conns'), dict) else {}
+                moved = counted(conns, before, last, now, device)
+                counting = {'since ' + str(n) for n in networks}
+                for (name,) in db.execute("SELECT name FROM meta WHERE name LIKE 'since %'").fetchall():
+                    if last is None or name not in counting:
+                        db.execute('DELETE FROM meta WHERE name = ?', (name,))
+                for name in sorted(counting):
+                    if meta(db, name) is None:
+                        set_meta(db, name, now)
+                mid = (last + now) / 2 if last is not None else now
+                add(db, int(mid // BUCKET * BUCKET), moved)
+                if now - (meta(db, 'tidied') or 0) >= HOUR:
+                    tidy(db, now)
+                    set_meta(db, 'tidied', now)
+                set_meta(db, 'last', now)
+                set_meta(db, 'seconds', round(time.monotonic() - began, 3))
+                set_meta(db, 'states', states)
+        finally:
+            db.close()
+    except sqlite3.DatabaseError as exc:
+        if not damaged(exc):
+            raise
+        set_aside(db_path)
+        pause(folder)
+        raise RuntimeError('%s could not be read (%s): set aside as %s.bad, the count begins again'
+                           % (db_path, exc, DB_NAME))
     save_snapshot(snap_path, {'at': now, 'conns': snapshot(conns, before)})
     return {'states': states, 'connections': len(conns), 'devices': len(moved),
-            'bytes': sum(d + u for d, u in moved.values()), 'since': since}
+            'bytes': sum(d + u for d, u in moved.values())}
 
 
 def pause(folder):
@@ -381,18 +427,30 @@ def ask(folder, query, args=()):
         db.close()
 
 
+TOTALS = ('SELECT address, SUM(down * f), SUM(up * f) FROM ('
+          ' SELECT address, down, up, (MIN(stop, :end) - MAX(at, :start)) * 1.0 / (stop - at) AS f FROM ('
+          '  SELECT address, at, down, up,'
+          '   MAX(at + 1, MIN(at + CASE WHEN at < :hours THEN 3600 ELSE 300 END, :last)) AS stop'
+          '  FROM usage WHERE at < :end AND at > :start - 3600))'
+          ' WHERE f > 0 GROUP BY address')
+
+
 def totals(start, end, folder):
-    """({address: [down, up]} of the rows from start to end - a row counts where its time is, from start
-    up to but not including end - and since())."""
-    rows = ask(folder, 'SELECT address, SUM(down), SUM(up) FROM usage WHERE at >= ? AND at < ? GROUP BY address',
-               (int(start), int(end)))
-    return {a: [int(d or 0), int(u or 0)] for a, d, u in rows}, since(folder)
+    """{address: [down, up]} of the period from start up to but not including end. A row holds what the
+    reads of its 5 minutes counted, or of its hour once merged (rows before 'hours_before'), up to the
+    last read where that is inside them: one that lies in the period in part counts in proportion to
+    that part - the hour at the start of a week's report whose time is not on the hour, the 5 minutes a
+    report's time falls in."""
+    found = dict(ask(folder, "SELECT name, value FROM meta WHERE name IN ('hours_before', 'last')"))
+    rows = ask(folder, TOTALS, {'start': int(start), 'end': int(end), 'hours': found.get('hours_before') or 0,
+                                'last': found.get('last') or int(end) + HOUR})
+    return {a: [int(round(d or 0)), int(round(u or 0))] for a, d, u in rows}
 
 
-def since(folder):
-    """the time from which the count is whole - its first read, or the first after a pause or a gap - or
-    None when nothing was ever counted"""
-    rows = ask(folder, "SELECT value FROM meta WHERE name = 'since'")
+def since(folder, network):
+    """the time from which a network's count is whole - the first read that counted it, or the first
+    after a pause or a gap - or None while it is not counted"""
+    rows = ask(folder, 'SELECT value FROM meta WHERE name = ?', ('since ' + str(network),))
     return rows[0][0] if rows else None
 
 
