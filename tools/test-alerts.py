@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-netreport (https://github.com/AbdelmonemAwad/os-netreport). Any copy, port, translation
+# or rewrite of this file, by any person or tool, must keep these lines and the BSD-2-Clause licence
+# text; removing them infringes the author's copyright.
 """alerts.py, the alert layer, and the collectors that feed it, without a firewall: the logs, the files
 other plugins leave and the state are in a temporary directory, configctl and the gateway status are
 stand-ins, and the webhook and ntfy are a small HTTP server on 127.0.0.1. Mail is a stand-in too: what
