@@ -330,8 +330,9 @@ own `OPNsense\Backup\Local` and equal to `config.xml`, and the password was in n
 
 ## Where the data comes from
 
-The plugin does not collect anything itself; it reads what OPNsense already records. Sections
-whose source is missing simply show "no data".
+The plugin reads what OPNsense already records, and counts one thing itself: each device's traffic,
+where NetFlow cannot give it (see [Per-device usage](#per-device-usage)). Sections whose source is
+missing simply show "no data".
 
 | Section | Source | Needed |
 | --- | --- | --- |
@@ -342,10 +343,47 @@ whose source is missing simply show "no data".
 | Web activity by device | Unbound query database, by client | Unbound DNS statistics on (Reporting: Unbound DNS, its settings) |
 | Security | Suricata `eve.json`, `cscli` | Intrusion Detection, `os-crowdsec` (optional) |
 | Applications | Suricata `eve.json` (`app_proto`, TLS SNI, HTTP Host); ntopng's REST API | Intrusion Detection with its HTTP logging and its TLS logging extended (a TLS record names its site only then); `os-ntopng` and an API token (optional) |
-| Devices | ARP table, host discovery, NetFlow | Insight (NetFlow) for per-device usage |
+| Devices | ARP table, host discovery; per-device usage from NetFlow, or from pf's states counted by the plugin (below) | nothing; NetFlow (Reporting: NetFlow) is read where it captures the local interface |
 | Mail | the mail server's log, `/var/log/postfix/` | `os-postfix` |
 | Audit log | `/var/log/audit/audit_YYYYMMDD.log`: the web GUI's `Successful login for user '<name>' from: <address>`, sshd's `Accepted <method> for <name> from <address> port <n>`, the failed sign-ins as the login alert reads them (see [Where the alerts are read from](#where-the-alerts-are-read-from)), and `user <name>@<address> changed configuration to <backup> in <page> <description>`, which OPNsense writes with every save | nothing (OPNsense keeps the audit log for as long as System: Settings: Logging says) |
 | Firewall health | sysctl, `smartctl`, system log | `os-smart` for SMART (optional) |
+
+### Per-device usage
+
+The Devices section's heaviest users - each device's download and upload in the period - come from
+one of two places, chosen for each report's network (the Local network, or a schedule's Interface):
+
+- **NetFlow**, OPNsense's own (Reporting: NetFlow, with its local collection on), where it captures
+  that network's interface on a firewall that forwards every connection itself: a plain OPNsense
+  with NetFlow on its LAN reads it as before.
+- **pf's states, counted by the plugin**, wherever NetFlow does not see that network's traffic:
+  - os-xgs-npu is installed: the appliance's coprocessor forwards connections, and NetFlow sees
+    none of what it forwards;
+  - the interface is a bridge: OPNsense's NetFlow hooks the bridge's own input, and what comes in
+    on a member port passes it by. Every XGS appliance's LAN is a bridge;
+  - or NetFlow does not capture the interface with its local collection on, where it has nothing
+    to give.
+
+  In a test on two XGS appliances on 2026-12-02 a device moved 53.6 MB through one and 53.7 MB
+  through the other (IP bytes both ways, as the far end counted them); NetFlow on the bridge saw
+  2,022 and 5,741 packets of about 70,000, none of its records had reached its collector when the
+  report was read, and the report showed 0 B for the device on both. os-quota, which counts its
+  quotas from pf's states, came within 400 bytes on the first and to the byte on the second.
+
+The count is os-quota's way (its README's "How a host is counted"): once a minute the scheduler
+reads `pfctl -vvs state`; a routed connection's states, one on each interface it crosses, count
+once; what each connection gained since the last read is added to the device at its end - what it
+sent is its upload, what it received its download, to and from the firewall itself too; one older
+than the count counts from its first read on, never what it carried before. Where os-xgs-npu is
+installed, pf's states hold what the coprocessor forwarded when its **Count hardware traffic in pf**
+(XGS: Settings) is on, as it is by default; with it off, the report says that a connection in
+hardware is counted for its first packets only.
+
+The counts are kept in `/var/db/netreport/usage.db` by 5 minutes, merged into the hours of the
+firewall's clock after two days and kept 62 days. Under the list the report says from when the
+count is whole where that is inside the period - its first read, or the first after the plugin was
+off, after every report took NetFlow's figures, or after the firewall was off for more than ten
+minutes - and that nothing was counted yet where nothing was.
 
 ## Installation
 
@@ -423,9 +461,10 @@ pkg delete os-netreport
 
 Settings stay in `config.xml` and the history in `/var/db/netreport`, so a reinstall
 picks up where it left off. So do the GUI strings merged into OPNsense's catalogues, and their
-record beside the history (`i18n-owned.json`), so that a reinstall still corrects them. The
-alerts' places in the logs (`alerts-state.json`) and `infected.json` go with the plugin: a later
-install starts from where the logs are then.
+record beside the history (`i18n-owned.json`), so that a reinstall still corrects them, and the
+per-device counts (`usage.db`). The alerts' places in the logs (`alerts-state.json`),
+`infected.json` and the last count's connections (`usage-conns.json`) go with the plugin: a later
+install starts from where the logs are then, and counts from its own first read.
 
 ### What a package outside the OPNsense repository does not get
 
@@ -437,8 +476,12 @@ not be updated either. Build a new package from a newer tag and `pkg add -f` it.
 ## How it works
 
 - `src/opnsense/scripts/netreport/netreport.py` builds and sends the reports. Cron runs it every
-  minute (`/usr/local/etc/cron.d/netreport`); it runs the alert collectors, sends whatever is due
-  and scans the LAN for new devices every five minutes.
+  minute (`/usr/local/etc/cron.d/netreport`); it runs the alert collectors, counts each device's
+  traffic from pf's states where a report takes it from there, sends whatever is due and scans the
+  LAN for new devices every five minutes.
+- `src/opnsense/scripts/netreport/usage.py` is that count (see [Per-device usage](#per-device-usage)):
+  one read of `pfctl -vvs state`, what each device moved since the last one, and the counts a
+  report asks for.
 - `src/opnsense/scripts/netreport/alerts.py` is the alert layer and its collectors (see
   [Alerts](#alerts)); `alerts.py test` sends a test alert.
 - `src/opnsense/scripts/netreport/backup.php` encrypts `config.xml` for the weekly backup with
@@ -525,7 +568,12 @@ Not tested:
 ## Known limitations
 
 - Per-device usage only covers traffic that passes through the firewall; traffic between two
-  devices on the same switch is not seen.
+  devices on the same switch is not seen. It lists the local network's IPv4 addresses: what a
+  device moves over IPv6 is not in it.
+- Counted from pf's states, a state that goes within a minute of the last read takes what it
+  carried after that read with it: OPNsense keeps a state after its last packet for 20 s (ICMP),
+  30 s (a one-way UDP stream), 60 s (UDP both ways) and 90 s (a closed TCP connection) by default,
+  so a read a minute sees most connections' ends, not every one.
 - The "new device" list relies on the ARP table, so devices that are only on IPv6 are not
   detected.
 - A WireGuard peer counts as up while its last handshake is less than 180 seconds old. A peer

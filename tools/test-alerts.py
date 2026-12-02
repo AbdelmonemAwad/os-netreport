@@ -68,6 +68,9 @@ nr.DEVICES_FILE = os.path.join(STATE, 'devices.json')
 nr.HISTORY_FILE = os.path.join(STATE, 'history.json')
 nr.ARCHIVE_DIR = os.path.join(STATE, 'archive')
 nr.LOCK_FILE = os.path.join(TOP, 'netreport.lock')
+# the scheduler's per-device count reads pf's states: test-usage.py's, not this test's
+nr.USAGE_LOCK = os.path.join(TOP, 'netreport-usage.lock')
+nr.count_usage = lambda settings, now=None: None
 alerts.STATE_FILE = os.path.join(STATE, 'alerts-state.json')
 LOGGED = []
 nr.log = LOGGED.append

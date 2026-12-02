@@ -12,7 +12,7 @@
 # pkg has already removed every file the package owns, including the cron line in
 # /usr/local/etc/cron.d/netreport and the boot hook, and every directory under them that
 # it created and that is now empty. What is left is what pkg cannot know about: the entry
-# this plugin made in config.xml, the GUI's caches, and two files of the plugin's state.
+# this plugin made in config.xml, the GUI's caches, and three files of the plugin's state.
 
 # Take the plugin back out of config.xml's system/firmware/plugins. Left in, it would be a
 # plugin OPNsense believes it is managing and cannot find, and the next plugin sync would
@@ -40,6 +40,10 @@ rm -f /var/db/netreport/alerts-state.json
 # The devices it found reaching a command-and-control list: with nothing to keep it current, the
 # list would stay for os-portguard to read as if it were current.
 rm -f /var/db/netreport/infected.json
+
+# The last count's connections (usage.py): a later install counts from its own first read, and keeps
+# the counts themselves, usage.db, with the history.
+rm -f /var/db/netreport/usage-conns.json
 
 # system_cache_flush(): without it the menu keeps a dead entry and the user manager keeps
 # an ACL tag pointing at a page that is not there, for up to an hour each.

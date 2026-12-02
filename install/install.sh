@@ -38,6 +38,7 @@ done
 python3 -m py_compile /usr/local/opnsense/scripts/netreport/netreport.py
 python3 -m py_compile /usr/local/opnsense/scripts/netreport/alerts.py
 python3 -m py_compile /usr/local/opnsense/scripts/netreport/pdf.py
+python3 -m py_compile /usr/local/opnsense/scripts/netreport/usage.py
 
 # Where the page goes in the menu: XGS when os-xgs-npu is installed, Reporting when it is not.
 # OPNsense's menu file takes no condition, so place-menu.sh writes it from menu/ and says which.
