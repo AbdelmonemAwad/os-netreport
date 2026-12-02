@@ -2504,7 +2504,7 @@ def main():
         if re.match(r'^[0-9A-Za-z_-]+\.html$', arg) and os.path.exists(os.path.join(ARCHIVE_DIR, arg)):
             print(open(os.path.join(ARCHIVE_DIR, arg), encoding='utf-8').read())
     else:
-        sys.exit(__doc__)
+        sys.exit(__doc__ + 'netreport.py, from os-netreport (https://github.com/AbdelmonemAwad/os-netreport)')
 
 
 if __name__ == '__main__':

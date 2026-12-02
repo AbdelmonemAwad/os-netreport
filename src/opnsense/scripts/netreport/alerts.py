@@ -2025,7 +2025,7 @@ def main():
             results = {'mail': error_text(exc), 'webhook': error_text(exc), 'ntfy': error_text(exc)}
         print(json.dumps(results, ensure_ascii=False))
     else:
-        sys.exit(__doc__)
+        sys.exit(__doc__ + 'alerts.py, from os-netreport (https://github.com/AbdelmonemAwad/os-netreport)')
 
 
 if __name__ == '__main__':
