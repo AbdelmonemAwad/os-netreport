@@ -6,7 +6,7 @@
 # text; removing them infringes the author's copyright.
 #
 PLUGIN_NAME=		netreport
-PLUGIN_VERSION=		1.0.9
+PLUGIN_VERSION=		1.0.10
 PLUGIN_COMMENT=		Scheduled network reports and new device alerts by email
 PLUGIN_MAINTAINER=	eg2@live.com
 
