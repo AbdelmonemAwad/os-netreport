@@ -341,6 +341,20 @@ except RuntimeError:
           usage.load_snapshot(usage.paths(STATE)[1])['at'], far)
 usage.pf_states = saved_states
 
+# pfctl itself, stood in for by sh: its lines as they come; its failure, and a read that takes too long, an error
+saved_pfctl = usage.PFCTL
+usage.PFCTL = ['sh', '-c', 'printf "all tcp 198.51.100.7:443 <- 192.168.1.20:50123       X:Y\\n   id: 01 creatorid: 02\\n"']
+check('pfctl\'s lines as they come', list(usage.pf_states()),
+      ['all tcp 198.51.100.7:443 <- 192.168.1.20:50123       X:Y\n', '   id: 01 creatorid: 02\n'])
+for name, command, timeout in (('pfctl failing', 'printf "all tcp\\n"; exit 1', 5), ('pfctl too slow', 'sleep 5', 1)):
+    usage.PFCTL = ['sh', '-c', command]
+    try:
+        list(usage.pf_states(timeout=timeout))
+        check('%s: an error' % name, 'no error', 'an error')
+    except RuntimeError as exc:
+        check('%s: an error' % name, str(exc).startswith('pfctl -vvs state ended with'), True)
+usage.PFCTL = saved_pfctl
+
 # ---------------------------------------------------------------- the rows kept: 5 minutes, then hours of the firewall's clock
 
 if hasattr(time, 'tzset'):

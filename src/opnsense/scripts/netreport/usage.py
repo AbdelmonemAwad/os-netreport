@@ -397,6 +397,6 @@ def since(folder):
 
 
 def last_read(folder):
-    """{'at', 'seconds', 'states'} of the last read: when, how long it took, how many states it read"""
+    """{'last', 'seconds', 'states'} of the last read: when, how long it took, how many states it read"""
     return {name: value for name, value in ask(folder, "SELECT name, value FROM meta WHERE name IN "
                                                        "('last', 'seconds', 'states')")}
