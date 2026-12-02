@@ -1,7 +1,8 @@
 #!/usr/local/bin/python3
 
 """
-Copyright (C) 2026 Abdelmonem Awad <eg2@live.com>
+SPDX-License-Identifier: BSD-2-Clause
+Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -2024,7 +2025,7 @@ def main():
             results = {'mail': error_text(exc), 'webhook': error_text(exc), 'ntfy': error_text(exc)}
         print(json.dumps(results, ensure_ascii=False))
     else:
-        sys.exit(__doc__)
+        sys.exit(__doc__ + 'alerts.py, from os-netreport (https://github.com/AbdelmonemAwad/os-netreport)')
 
 
 if __name__ == '__main__':
