@@ -210,3 +210,9 @@ jobs:
   # this repository held to os-xgs-npu's family.json. os-xgs-npu's plugin-family-check workflow.
   family:
     uses: AbdelmonemAwad/os-xgs-npu/.github/workflows/plugin-family-check.yml@main
+
+  # Every source file opens with its SPDX line and its author's copyright line, "Copyright (c) 2026
+  # Abdelmonem Awad", in its own comment style: a file without them fails, named. os-xgs-npu's
+  # plugin-headers workflow, the same for every plugin.
+  headers:
+    uses: AbdelmonemAwad/os-xgs-npu/.github/workflows/plugin-headers.yml@main
