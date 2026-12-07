@@ -88,6 +88,8 @@
   ],
   "config": [
     "OPNsense/IDS/general",
+    "OPNsense/Netflow/capture/interfaces",
+    "OPNsense/Netflow/collect/enable",
     "OPNsense/OpenVPN/Instances/Instance",
     "OPNsense/Swanctl/Connections/Connection",
     "OPNsense/monit/general"
@@ -96,6 +98,7 @@
     "/usr/local/bin/ntopng": "ntopng's package",
     "/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml": "os-xgs-npu's",
     "/usr/local/opnsense/scripts/blocklists/feeds.json": "os-blocklists'",
+    "/usr/local/opnsense/scripts/xgs": "os-xgs-npu's",
     "/var/db/os-quota/alerts": "os-quota's",
     "/var/db/os-watchdog/reset-reason.json": "os-watchdog's",
     "/var/db/os-xgs-npu/alerts": "os-xgs-npu's",
@@ -104,6 +107,7 @@
     "/var/lib/php/tmp/opnsense_menu_cache.xml": "OPNsense's menu cache: core's MenuSystem.php names it in PHP's tempDir at run time. Removed so that the menu is read again with this plugin's entries",
     "/var/lib/php/tmp/php-encrypt-": "the files OPNsense\\Backup\\Base names with tempnam() in PHP's tempDir while it encrypts: removed when an encryption is cut short",
     "/var/log/postfix/postfix_": "os-postfix's daily log, its name made at run time",
+    "config.xml OPNsense/XGS/general": "os-xgs-npu's model",
     "config.xml ipsec/phase1": "a section of config.xml that no model of OPNsense's declares at this release: read by its name",
     "config.xml schedules/schedule": "a section of config.xml that no model of OPNsense's declares at this release: read by its name",
     "config.xml system/domain": "a section of config.xml that no model of OPNsense's declares at this release: read by its name",

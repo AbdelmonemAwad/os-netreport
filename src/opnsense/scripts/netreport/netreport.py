@@ -44,7 +44,8 @@ with the report attached as HTML, PDF (pdf.py) or CSV when the schedule asks for
   netreport.py view <file>      print an archived report
 
 Data sources: vnstat (volume), dpinger (gateways), Unbound query database (DNS and blocklists),
-Suricata eve.json, CrowdSec, NetFlow aggregates (per device usage), ARP and host discovery
+Suricata eve.json, CrowdSec, per device usage from NetFlow aggregates or from the plugin's own count of
+pf's states (usage.py, read by the scheduler; usage_source() says which), ARP and host discovery
 (devices), the audit log (sign-ins and configuration changes), system counters and logs. Settings live in config.xml under OPNsense/NetReport.
 """
 
@@ -89,6 +90,7 @@ HISTORY_FILE = os.path.join(STATE_DIR, 'history.json')
 INFECTED_FILE = os.path.join(STATE_DIR, 'infected.json')     # written by alerts.py, its format there
 ARCHIVE_DIR = os.path.join(STATE_DIR, 'archive')
 LOCK_FILE = '/var/run/netreport.lock'
+USAGE_LOCK = '/var/run/netreport-usage.lock'     # the per-device count's own (count_usage_once())
 CATCH_UP = 12 * 3600            # send a missed report up to 12 hours late (firewall was off or rebooting)
 DEVICE_SCAN_MINUTES = 5
 HISTORY_MAX = 500
@@ -108,6 +110,9 @@ NTOPNG_BIN = '/usr/local/bin/ntopng'
 # how long one report may spend reading Suricata's log for its Applications section
 EVE_SCAN_SECONDS = 60
 EVE_LOGS = '/var/log/suricata/eve.json*'
+# os-xgs-npu's scripts: where they are, the appliance's coprocessor forwards connections, which NetFlow never
+# sees (usage_source())
+XGS_SCRIPTS = '/usr/local/opnsense/scripts/xgs'
 
 # ---------------------------------------------------------------- texts
 
@@ -888,14 +893,93 @@ def update_devices(settings):
     return db, new, active
 
 
-def top_talkers(settings, start, end, top_n, only=None):
-    """per device download/upload from NetFlow on the LAN interface.
+def usage_source(settings):
+    """where the heaviest users of the network settings is about (its local interface) come from:
+    'netflow', OPNsense's NetFlow aggregates, as before; or 'states', the plugin's own count of pf's
+    states (usage.py), wherever NetFlow does not see that network's traffic:
+
+      - os-xgs-npu installed: the appliance's coprocessor forwards connections, and NetFlow sees none
+        of what it forwards;
+      - the interface a bridge: OPNsense's NetFlow hooks the bridge's own input, and what comes in on
+        a member port passes it by (the XGS appliances' LAN; measured on 2026-12-02);
+      - no NetFlow capture of the interface with its local collection on (Reporting: NetFlow), where
+        NetFlow has nothing to give."""
+    if os.path.isdir(XGS_SCRIPTS):
+        return 'states'
+    name = settings.get('lan_interface') or 'lan'
+    if settings.device(name).startswith('bridge'):
+        return 'states'
+    flow = settings.root.find('./OPNsense/Netflow')
+    if flow is None or (flow.findtext('collect/enable') or '').strip() != '1' or \
+            name not in csv_list(flow.findtext('capture/interfaces')):
+        return 'states'
+    return 'netflow'
+
+
+def hardware_counted(settings):
+    """False where os-xgs-npu puts connections into hardware - XGS: Settings' offload and flow maker on,
+    as they come - with its "Count hardware traffic in pf" off: pf's states then hold only what the host
+    forwarded of a connection before it went into hardware. True otherwise: nothing goes into hardware,
+    or its counts reach pf, as they do by default. Its own Overview reads 'offloading' the same way
+    (scripts/xgs/status.py)."""
+    if not os.path.isdir(XGS_SCRIPTS):
+        return True
+    general = settings.root.find('./OPNsense/XGS/general')
+
+    def value(name):
+        return ((general.findtext(name) if general is not None else None) or '1').strip()
+    return not (value('count_to_pf') == '0' and value('offload') == '1' and value('flow_auto') == '1')
+
+
+def report_sections(sched):
+    """the sections a schedule's report has: those it names, every one where it names none"""
+    return [s for s in ALL_SECTIONS if s in csv_list(sched.get('sections'))] or ALL_SECTIONS
+
+
+def usage_networks(settings):
+    """the networks whose devices the plugin counts itself (usage.py): each that a schedule's report lists
+    the heaviest users of - its Devices section in it; the schedule on or off, since one that is off is
+    still previewed, downloaded and sent by hand - where they come from pf's states. None where no
+    report needs them: nothing is read then."""
+    nets = []
+    for sched in settings.schedules.values():
+        if 'devices' not in report_sections(sched):
+            continue
+        view = settings.for_interface(sched.get('filter_interface'))
+        if view.has_interface(view.get('lan_interface') or 'lan') and usage_source(view) == 'states':
+            net = view.lan()[1]
+            if net not in nets:
+                nets.append(net)
+    return nets
+
+
+def own_addresses():
+    """every address of the firewall's own - aliases and virtual addresses too - as ifconfig gives them"""
+    found = set()
+    for line in run('/sbin/ifconfig -a').splitlines():
+        hit = re.search(r'^\s+inet6? ([0-9A-Fa-f:.]+)', line)
+        if hit:
+            found.add(hit.group(1))
+    return found
+
+
+def count_usage(settings, now=None):
+    """one read of the plugin's own count (usage.py), by the scheduler every minute, where a report's
+    heaviest users come from pf's states; the count paused where none does"""
+    import usage
+    nets = usage_networks(settings)
+    if not nets:
+        usage.pause(STATE_DIR)
+        return None
+    return usage.read(nets, own_addresses(), STATE_DIR, now=now)
+
+
+def netflow_usage(lan_dev, start, end):
+    """{address: [down, up]} from NetFlow on the LAN interface.
 
     The aggregator keys egress flows ("out", firewall -> device) by the device address,
     so on the LAN side "out" is what the device downloaded and "in" is what it sent.
     """
-    lan_dev, lan_net, fw_ip = settings.lan()
-    down, up = defaultdict(int), defaultdict(int)
     raw = run(f'/usr/local/bin/python3 /usr/local/opnsense/scripts/netflow/get_top_usage.py '
               f'--provider FlowSourceAddrTotals --start_time {int(start.timestamp())} '
               f'--end_time {int(end.timestamp())} --key_fields src_addr,direction --value_field octets '
@@ -904,17 +988,53 @@ def top_talkers(settings, start, end, top_n, only=None):
         rows = json.loads(raw)
     except Exception:
         rows = []
-    for row in rows:
-        ip = row.get('src_addr') or ''
+    found = defaultdict(lambda: [0, 0])
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        found[row.get('src_addr') or ''][0 if row.get('direction') == 'out' else 1] += int(row.get('total', 0))
+    return found
+
+
+def top_talkers(settings, start, end, top_n, only=None):
+    """per device download/upload, (address, down, up) of the top_n of the network settings is about:
+    from NetFlow or from the plugin's own count of pf's states, as usage_source() says."""
+    lan_dev, lan_net, fw_ip = settings.lan()
+    down, up = defaultdict(int), defaultdict(int)
+    if usage_source(settings) == 'states':
+        import usage
+        found = usage.totals(start.timestamp(), end.timestamp(), STATE_DIR)
+    else:
+        found = netflow_usage(lan_dev, start, end)
+    for ip, (d, u) in found.items():
         try:
             addr = ipaddress.ip_address(ip)
         except ValueError:
             continue
         if addr not in lan_net or ip in (fw_ip, str(lan_net.broadcast_address)) or (only and norm(ip) != only):
             continue
-        (down if row.get('direction') == 'out' else up)[ip] += int(row.get('total', 0))
+        down[ip] += d
+        up[ip] += u
     ranked = sorted(set(down) | set(up), key=lambda ip: -(down[ip] + up[ip]))[:top_n]
     return [(ip, down[ip], up[ip]) for ip in ranked]
+
+
+def usage_notes(settings, start, t):
+    """what the report says under the heaviest users where they come from pf's states: from when the count
+    of its network is whole, where that is inside the period or nothing was counted yet; and that
+    os-xgs-npu's "Count hardware traffic in pf" is off"""
+    if usage_source(settings) != 'states':
+        return []
+    import usage
+    notes = []
+    since = usage.since(STATE_DIR, settings.lan()[1])
+    if since is None:
+        notes.append(t['usage_not_yet'])
+    elif since > start.timestamp():
+        notes.append(t['usage_since'].format(since=f'⁦{datetime.datetime.fromtimestamp(since):%Y-%m-%d %H:%M}⁩'))
+    if not hardware_counted(settings):
+        notes.append(t['usage_to_pf_off'])
+    return notes
 
 
 # ---------------------------------------------------------------- VPN, mail, applications, web activity
@@ -1590,7 +1710,7 @@ def build_report(settings, sched, start, end):
     opened, devices that tried a command-and-control list, VPN sessions, the audit log - while the
     totals stay the network's. The report's head says which filters it has."""
     t = texts(sched.get('language'))
-    sections = [s for s in ALL_SECTIONS if s in csv_list(sched.get('sections'))] or ALL_SECTIONS
+    sections = report_sections(sched)
     top_n = int(sched.get('top_n') or 10)
     compare = sched.get('compare', '1') == '1'
     prev_start = start - (end - start)
@@ -1798,6 +1918,7 @@ def build_report(settings, sched, start, end):
         talkers = top_talkers(view, start, end, top_n, only)
         body += f'<h3>{esc(t["top_talkers"])}</h3>' + table(t, [t['device'], t['download'], t['upload'], t['total']], [
             [esc(label(ip, names)), human_bytes(d), human_bytes(u), human_bytes(d + u)] for ip, d, u in talkers])
+        body += ''.join(f'<p class="muted">{esc(note)}</p>' for note in usage_notes(view, start, t))
     parts['devices'] = body
 
     # mail, from the mail server's log (os-postfix)
@@ -2396,18 +2517,40 @@ def backup_due(settings, now):
     return False
 
 
+def count_usage_once(settings):
+    """count_usage() under a lock of its own, taken without waiting: two counts never run at once, and a
+    minute whose scheduler finds the run before still building its reports still counts. A count that
+    fails is logged, and stops nothing else."""
+    try:
+        with open(USAGE_LOCK, 'w') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return None
+            return count_usage(settings)
+    except Exception as exc:
+        log(f'device usage count failed: {exc}')
+        return None
+
+
 def scheduler():
+    # the minute this run is for, taken before the collectors: a long run must not move the device
+    # scan's :x0/:x5 past it
+    now = datetime.datetime.now()
+    settings = Settings()
+    if settings.get('enabled') != '1':
+        # off: the count of each device's traffic begins again from the first read once it is on
+        import usage
+        usage.pause(STATE_DIR)
+        return
+
     lock = open(LOCK_FILE, 'w')
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
+        # a run still building its reports: this minute's count of each device's traffic still runs
+        count_usage_once(settings)
         return
-    settings = Settings()
-    if settings.get('enabled') != '1':
-        return
-    # the minute this run is for, taken before the collectors: a long run must not move the device
-    # scan's :x0/:x5 past it
-    now = datetime.datetime.now()
 
     # The alert collectors first, so that a report being built does not hold an alert back; each in
     # its own try, so that one failing stops neither the others nor the reports (alerts.run_collectors).
@@ -2416,6 +2559,11 @@ def scheduler():
         alerts.run_collectors(settings, alerts.State(), time.time())
     except Exception as exc:
         log(f'alerts failed: {exc}')
+
+    # Each device's traffic from pf's states, where a report takes it from there: after the alerts, so
+    # that a slow read of a busy firewall's states does not hold an alert back, and before the reports,
+    # so that a report due now holds the minute just gone.
+    count_usage_once(settings)
 
     state = load_json(STATE_FILE, {})
     last_sent = state.setdefault('last_sent', {})

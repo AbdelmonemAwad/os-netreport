@@ -72,6 +72,12 @@ jobs:
       - name: masking and the weekly backup
         run: python3 tools/test-privacy.py
 
+      # Each device's traffic from pf's states (usage.py), on 26.7's `pfctl -vvs state` format: a known
+      # amount sent through a bridged network must come out of the report's heaviest users to the byte;
+      # and NetFlow still read, as before, on a plain OPNsense whose local interface it captures.
+      - name: the heaviest users counted from pf's states, against a known amount
+        run: python3 tools/test-usage.py
+
   syntax:
     name: syntax
     runs-on: ubuntu-latest
