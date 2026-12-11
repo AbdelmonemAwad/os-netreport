@@ -1,4 +1,5 @@
-# Copyright (C) 2026 Abdelmonem Awad <eg2@live.com>. BSD 2-Clause License.
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>. BSD 2-Clause License.
 #
 # A core update replaces the GUI catalogs - /usr/local/share/locale/*/LC_MESSAGES/OPNsense.mo,
 # from the opnsense-lang package - and the Network Report strings merged into them go with them. An
