@@ -13,13 +13,14 @@ Plugin Changelog
 
 1.0.10
 
-* Source headers put right and checked, each release saved at Software
-  Heritage, and where the scripts come from in their usage
-* Official source and credit: a notice in the README, the full text in
-  NOTICE, and the origin lines in each source file's header
-* Heaviest users counted from pf's states where NetFlow cannot see them
-* pkg trigger: SPDX and copyright lines in the house form
-* Origin lines made stricter, and the notices with them
+* A report's heaviest users are counted from pf's states where NetFlow
+  cannot see them: on an XGS appliance, a bridge, or an interface
+  NetFlow does not capture. The count is taken once a minute into
+  usage.db, kept by 5 minutes and then by hour for 62 days, and each
+  report says from when its count is whole; a plain OPNsense with
+  NetFlow on its LAN reads as before
+* Every source file names where it comes from and carries the project's
+  notice, and the scripts say so in their usage
 
 1.0.9
 
