@@ -11,6 +11,17 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.10
+
+* A report's heaviest users are counted from pf's states where NetFlow
+  cannot see them: on an XGS appliance, a bridge, or an interface
+  NetFlow does not capture. The count is taken once a minute into
+  usage.db, kept by 5 minutes and then by hour for 62 days, and each
+  report says from when its count is whole; a plain OPNsense with
+  NetFlow on its LAN reads as before
+* Every source file names where it comes from and carries the project's
+  notice, and the scripts say so in their usage
+
 1.0.9
 
 * The schedule dialog's "When to send" heading, and the merge record kept
