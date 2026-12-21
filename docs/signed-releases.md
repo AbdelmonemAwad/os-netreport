@@ -1,6 +1,6 @@
 # Signed releases, measured on an XGS 3300
 
-Since 2026-11-07 `self-update.py` installs a release only as its owner signed it ([README: Updates](../README.md#updates)).
+Since 2026-11-07 `self-update.py` installs a release only as signed with the project's release key ([README: Updates](../README.md#updates)).
 This is that change run on the first XGS 3300 of the lab on 2026-11-07, 01:24 to 01:30 UTC, through
 **XGS: Updates**, its *Plugins* tab, the way an owner meets it: the tab's Check, and its Update.
 
