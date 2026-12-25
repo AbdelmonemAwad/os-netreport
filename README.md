@@ -268,8 +268,9 @@ os-xgs-npu's alert files go once each (a file is removed once sent), and its ano
   (never one of the firewall's own addresses), the times in Unix seconds, the os-blocklists feed id,
   and the device's MAC and name where they are known. An entry whose last blocked connection is
   more than 7 days old is dropped; the file is written whole. A command-and-control list is a feed
-  of os-blocklists marked `"c2": true` in its `feeds.json`, and until os-blocklists marks them,
-  `feodo` (abuse.ch Feodo Tracker). The file is removed with the plugin.
+  of os-blocklists marked `"c2": true` in its `feeds.json` - Feodo Tracker and ThreatFox since
+  os-blocklists 1.0.3 - or, with an older os-blocklists whose feeds carry no such mark, `feodo`
+  (abuse.ch Feodo Tracker). The file is removed with the plugin.
 
 ### Where the alerts are read from
 
@@ -372,6 +373,12 @@ one of two places, chosen for each report's network (the Local network, or a sch
   2,022 and 5,741 packets of about 70,000, none of its records had reached its collector when the
   report was read, and the report showed 0 B for the device on both. os-quota, which counts its
   quotas from pf's states, came within 400 bytes on the first and to the byte on the second.
+
+  The plugin's own count, tried from its pull request (#62) on 2026-12-06 before 1.0.10: a device
+  sent a known 53.7 MB in 4 connections through the bridge, and the heaviest users showed it to the
+  byte on the second XGS 3300 (vendor version 22), and 624 B more on the XGS 136 (vendor version
+  21) - the path check's own pings from the same host
+  ([1.0.10's notes](https://github.com/AbdelmonemAwad/os-netreport/releases/tag/v1.0.10)).
 
 The plugin counts only the networks a schedule's report lists the heaviest users of - its Devices
 section in it, the schedule on or off - and reads nothing where no report does. The count is
@@ -622,18 +629,19 @@ Not tested:
 - A WireGuard peer counts as up while its last handshake is less than 180 seconds old. A peer
   that carries no traffic and has no persistent keepalive set handshakes less often, and reads as
   down; set a keepalive on such a peer, or turn the VPN alert off.
-- The command-and-control alert needs os-blocklists' rule `Block Lists: blocklists_<id> from
-  inside` (its next release adds one for every command-and-control feed) for devices behind the
+- The command-and-control alert needs os-blocklists' rule `Block Lists: blocklists_<id> from inside`
+  (os-blocklists 1.0.3 and later add one for every command-and-control feed while Both ways is
+  chosen) for devices behind the
   firewall's outbound NAT. pf matches os-blocklists' outbound rule (`... out`) after NAT and logs
   the firewall's own address as the source there (seen on an appliance: three tries out of three),
-  which names no device and is left out; the `from inside` rule matches where the packet enters
-  the firewall, before NAT, with the device's own address.
+  which names no device and is left out; the `from inside` rule matches where the packet enters the
+  firewall, before NAT, with the device's own address.
 - The VPN section lists as tunnels the connections that should stay up: an IPsec connection with a
-  remote address of its own, an OpenVPN client or server instance, a WireGuard peer this firewall sends
-  a keepalive to. A road warrior - an OpenVPN server's clients, IPsec open to any address, a WireGuard
-  peer with no keepalive - is a session, listed with who is connected now, and its comings and goings
-  are no outages. Outages are counted from the log the tunnel watch keeps since this version (62 days,
-  200 entries a tunnel); a period that began earlier says from when it counts.
+  remote address of its own, an OpenVPN client or server instance, a WireGuard peer this firewall
+  sends a keepalive to. A road warrior - an OpenVPN server's clients, IPsec open to any address, a
+  WireGuard peer with no keepalive - is a session, listed with who is connected now, and its comings
+  and goings are no outages. Outages are counted from the log the tunnel watch keeps since 1.0.8 (62
+  days, 200 entries a tunnel); a period that began earlier says from when it counts.
 - "Connected now" counts a WireGuard peer while its last handshake is under 300 seconds old, as
   VPN: WireGuard: Status does; the tunnel watch's 180 seconds above decide a tunnel's outages.
 - The Applications section reads Suricata's log for 60 seconds at most (the scheduler waits while a
