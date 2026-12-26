@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "Hvem som mottar sikkerhetskopien. Tomt: standardmottakerne ovenfor.",
  "Backup password": "Passord for sikkerhetskopien",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Passordet sikkerhetskopien krypteres med; ta vare på det et annet sted også, for uten det kan sikkerhetskopien ikke åpnes. Lagres bare på denne brannmuren. La stå tomt for å beholde nåværende passord.",
- "When to send": "Når det sendes"
+ "When to send": "Når det sendes",
+ "Configuration backup": "Sikkerhetskopi av konfigurasjonen",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "Kontrollen ved oppstart eller etter en oppdatering fant at noe %1$s er avhengig av i OPNsense er endret. Å slå dette av, eller på igjen, er ikke gjort ennå og prøves hver time: %2$s. Systemloggen sier hvorfor.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "Kontrollen ved oppstart eller etter en oppdatering fant at noe %1$s er avhengig av i OPNsense er endret. Slått av til en senere kontroll består: %2$s. Resten av %1$s virker."
 }

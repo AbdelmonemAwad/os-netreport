@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "Yedeği kimin alacağı. Boş: yukarıdaki varsayılan alıcılar.",
  "Backup password": "Yedek parolası",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Yedeğin şifrelendiği parola; başka bir yerde de saklayın, çünkü o olmadan yedek açılamaz. Yalnızca bu güvenlik duvarında saklanır. Mevcut parolayı korumak için boş bırakın.",
- "When to send": "Ne zaman gönderilir"
+ "When to send": "Ne zaman gönderilir",
+ "Configuration backup": "Yapılandırma yedeği",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "Açılışta veya bir güncellemeden sonra yapılan denetim, %1$s eklentisinin OPNsense'te dayandığı bir şeyin değiştiğini buldu. Kapatma veya yeniden açma henüz yapılmadı ve her saat deneniyor: %2$s. Nedeni sistem günlüğünde.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "Açılışta veya bir güncellemeden sonra yapılan denetim, %1$s eklentisinin OPNsense'te dayandığı bir şeyin değiştiğini buldu. Sonraki bir denetim geçene kadar kapatıldı: %2$s. %1$s eklentisinin geri kalanı çalışıyor."
 }

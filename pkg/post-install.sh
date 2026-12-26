@@ -102,3 +102,12 @@ if [ "${MENUPLACE}" = xgs ]; then
 else
 	echo "Network Report installed: the page is at Reporting > Network Report"
 fi
+
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py), as after every install or update of the plugin. pkg is still in its
+# transaction here, so it is started detached and waits (--wait) until pkg and OPNsense's firmware run have
+# ended. install/install.sh runs the same.
+if [ -x /usr/local/opnsense/scripts/netreport/selfcheck.py ]; then
+	/usr/sbin/daemon -f /usr/local/opnsense/scripts/netreport/selfcheck.py --after install --wait > /dev/null 2>&1 || true
+fi
+# selfcheck: end

@@ -1,0 +1,29 @@
+{
+ "selfcheck": 1,
+ "plugin": "os-netreport",
+ "scripts": "netreport",
+ "tag": "netreport",
+ "title": "Network Report",
+ "location": "/ui/netreport",
+ "status": "NetReportSelfCheck",
+ "parts": {
+  "backup": {
+   "name": "the weekly configuration backup",
+   "label": "Configuration backup",
+   "off": "A configuration backup is mailed only where its encryption, looked at again on the file to be mailed, is as it should be: config.xml never leaves the firewall in the clear. The reports and the alerts go on.",
+   "looks": "OPNsense's own backup encryption (OPNsense\\Backup\\Local, through backup.php) giving an encrypted file for a password made up at the check - its header, under it what openssl writes for a password, and none of config.xml's text in the clear, encoded or not - and that class, its encrypt() and the load_phalcon.php backup.php starts with still there."
+  }
+ },
+ "contract": {
+  "classes:OPNsense\\Backup\\Local": "backup",
+  "files:/usr/local/opnsense/mvc/script/load_phalcon.php": "backup"
+ },
+ "skip": [
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_form.volt"
+ ],
+ "own": [
+  "src/etc/cron.d/netreport",
+  "src/opnsense/scripts/netreport/backup.php"
+ ],
+ "models": []
+}

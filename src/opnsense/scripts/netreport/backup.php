@@ -52,7 +52,16 @@ if ($pass === false || $pass === '') {
     fwrite(STDERR, "no backup password\n");
     exit(2);
 }
-$data = @file_get_contents('/conf/config.xml');
+/* read under the lock OPNsense's own readers take: a save empties the file, then writes it, and a backup of half of
+ * one would be encrypted and mailed like any. One held longer than 10 s is held for something else. */
+$file = @fopen(defined('NETREPORT_CONFIG') ? NETREPORT_CONFIG : '/conf/config.xml', 'r');
+for ($i = 0; $file && $i < 100 && !flock($file, LOCK_SH | LOCK_NB); $i++) {
+    usleep(100000);
+}
+$data = $file ? stream_get_contents($file) : false;
+if ($file) {
+    fclose($file);
+}
 if ($data === false || $data === '') {
     fwrite(STDERR, "config.xml could not be read\n");
     exit(1);

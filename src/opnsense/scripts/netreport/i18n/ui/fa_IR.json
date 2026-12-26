@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "چه کسی پشتیبان را دریافت می‌کند. خالی: گیرندگان پیش‌فرض بالا.",
  "Backup password": "گذرواژه پشتیبان",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "گذرواژه‌ای که پشتیبان با آن رمزگذاری می‌شود؛ آن را جای دیگری هم نگه دارید، چون بدون آن پشتیبان باز نمی‌شود. فقط روی همین فایروال ذخیره می‌شود. برای حفظ گذرواژه فعلی خالی بگذارید.",
- "When to send": "زمان ارسال"
+ "When to send": "زمان ارسال",
+ "Configuration backup": "پشتیبان پیکربندی",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "بررسی هنگام راه‌اندازی یا پس از به‌روزرسانی نشان داد چیزی در OPNsense که %1$s به آن وابسته است تغییر کرده است. خاموش کردن یا روشن کردن دوبارهٔ آن هنوز انجام نشده و هر ساعت امتحان می‌شود: %2$s. علت در گزارش سیستم آمده است.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "بررسی هنگام راه‌اندازی یا پس از به‌روزرسانی نشان داد چیزی در OPNsense که %1$s به آن وابسته است تغییر کرده است. تا موفقیت بررسی بعدی خاموش شد: %2$s. بقیهٔ %1$s کار می‌کند."
 }

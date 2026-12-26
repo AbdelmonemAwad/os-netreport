@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "Ποιος λαμβάνει το αντίγραφο ασφαλείας. Κενό: οι προεπιλεγμένοι παραλήπτες παραπάνω.",
  "Backup password": "Κωδικός αντιγράφου ασφαλείας",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Ο κωδικός με τον οποίο κρυπτογραφείται το αντίγραφο ασφαλείας· φυλάξτε τον και κάπου αλλού, γιατί χωρίς αυτόν το αντίγραφο ασφαλείας δεν ανοίγει. Αποθηκεύεται μόνο σε αυτό το τείχος προστασίας. Αφήστε κενό για να διατηρηθεί ο τρέχων κωδικός.",
- "When to send": "Πότε αποστέλλεται"
+ "When to send": "Πότε αποστέλλεται",
+ "Configuration backup": "Αντίγραφο ασφαλείας ρυθμίσεων",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "Ο έλεγχος κατά την εκκίνηση ή μετά από ενημέρωση βρήκε ότι άλλαξε στο OPNsense κάτι από το οποίο εξαρτάται το %1$s. Η απενεργοποίηση ή η εκ νέου ενεργοποίηση δεν έχει γίνει ακόμη και δοκιμάζεται κάθε ώρα: %2$s. Ο λόγος βρίσκεται στο αρχείο καταγραφής συστήματος.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "Ο έλεγχος κατά την εκκίνηση ή μετά από ενημέρωση βρήκε ότι άλλαξε στο OPNsense κάτι από το οποίο εξαρτάται το %1$s. Απενεργοποιήθηκε έως ότου περάσει μεταγενέστερος έλεγχος: %2$s. Το υπόλοιπο %1$s λειτουργεί."
 }

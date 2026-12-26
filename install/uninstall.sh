@@ -13,6 +13,19 @@
 # Remove the Network Report plugin files. Settings stay in config.xml and the
 # history in /var/db/netreport, so a later reinstall picks up where it left off.
 
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py): a run still going stopped, and its hooks, its hourly look and its line in
+# OPNsense's status removed by their own names. The bracket keeps the pattern from matching a shell that
+# carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[n]etreport/selfcheck' 2> /dev/null || true
+rm -f /usr/local/etc/rc.syshook.d/start/50-netreport-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-netreport-selfcheck \
+    /usr/local/etc/cron.d/netreport-selfcheck \
+    /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/NetReportSelfCheckStatus.php
+# selfcheck: end
+# its record too, so that a later install looks for itself and holds nothing off from before
+rm -rf /var/db/os-netreport
+
 # the cron entry of the daily self-update an install before 2026-10-20 had, so that it cannot
 # reinstall half way through this
 rm -f /usr/local/etc/cron.d/netreport-update

@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "接收備份的人。留空：使用上方的預設收件人。",
  "Backup password": "備份密碼",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "用來加密備份的密碼；請另外妥善保存一份，因為沒有它就無法開啟備份。僅儲存在此防火牆上。留空則保留目前的密碼。",
- "When to send": "傳送時間"
+ "When to send": "傳送時間",
+ "Configuration backup": "設定備份",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "開機時或更新後的檢查發現，%1$s 所依賴的 OPNsense 中的某項已改變。關閉或重新開啟尚未完成，每小時重試一次：%2$s。原因見系統記錄。",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "開機時或更新後的檢查發現，%1$s 所依賴的 OPNsense 中的某項已改變。在之後的檢查通過前已關閉：%2$s。%1$s 的其餘部分正常運作。"
 }

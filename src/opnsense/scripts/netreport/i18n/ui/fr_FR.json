@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "Qui reçoit la sauvegarde. Vide : les destinataires par défaut ci-dessus.",
  "Backup password": "Mot de passe de la sauvegarde",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Le mot de passe avec lequel la sauvegarde est chiffrée ; conservez-le aussi ailleurs, car sans lui la sauvegarde ne peut pas être ouverte. Stocké uniquement sur ce pare-feu. Laissez vide pour conserver le mot de passe actuel.",
- "When to send": "Quand envoyer"
+ "When to send": "Quand envoyer",
+ "Configuration backup": "Sauvegarde de la configuration",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "La vérification au démarrage ou après une mise à jour a trouvé que quelque chose dont %1$s dépend dans OPNsense a changé. La désactivation ou la réactivation n'est pas encore faite et est tentée toutes les heures : %2$s. Le journal système en donne la raison.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "La vérification au démarrage ou après une mise à jour a trouvé que quelque chose dont %1$s dépend dans OPNsense a changé. Désactivé jusqu'à ce qu'une vérification ultérieure réussisse : %2$s. Le reste de %1$s fonctionne."
 }

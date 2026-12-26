@@ -16,7 +16,12 @@
 # pkg has already removed every file the package owns, including the cron line in
 # /usr/local/etc/cron.d/netreport and the boot hook, and every directory under them that
 # it created and that is now empty. What is left is what pkg cannot know about: the entry
-# this plugin made in config.xml, the GUI's caches, and three files of the plugin's state.
+# this plugin made in config.xml, the GUI's caches, three files of the plugin's state, and the
+# self-check's record.
+
+# A self-check still waiting for pkg to end is stopped first: it would find its own files gone, and leave a
+# record that says so. The bracket keeps the pattern from matching a shell that carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[n]etreport/selfcheck' 2> /dev/null || true
 
 # Take the plugin back out of config.xml's system/firmware/plugins. Left in, it would be a
 # plugin OPNsense believes it is managing and cannot find, and the next plugin sync would
@@ -48,6 +53,9 @@ rm -f /var/db/netreport/infected.json
 # The last count's connections (usage.py): a later install counts from its own first read, and keeps
 # the counts themselves, usage.db, with the history.
 rm -f /var/db/netreport/usage-conns.json
+
+# The self-check's record, so that a later install looks for itself and holds nothing off from before.
+rm -rf /var/db/os-netreport
 
 # system_cache_flush(): without it the menu keeps a dead entry and the user manager keeps
 # an ACL tag pointing at a page that is not there, for up to an hour each.
