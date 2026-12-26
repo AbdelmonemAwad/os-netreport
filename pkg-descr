@@ -11,6 +11,11 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.11
+
+* Self-check at boot and after updates, and a safe mode for the weekly
+  configuration backup
+
 1.0.10
 
 * A report's heaviest users are counted from pf's states where NetFlow
