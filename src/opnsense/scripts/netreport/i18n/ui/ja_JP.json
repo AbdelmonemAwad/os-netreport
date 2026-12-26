@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "バックアップを受け取る宛先。空欄：上の既定の宛先。",
  "Backup password": "バックアップのパスワード",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "バックアップの暗号化に使うパスワードです。これがないとバックアップを開けないため、別の場所にも控えておいてください。このファイアウォールにのみ保存されます。空欄の場合は現在のパスワードを維持します。",
- "When to send": "送信のタイミング"
+ "When to send": "送信のタイミング",
+ "Configuration backup": "設定のバックアップ",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "起動時または更新後のチェックで、%1$s が依存する OPNsense の何かが変わったことが分かりました。停止または再開はまだ完了しておらず、1 時間ごとに試みています: %2$s。理由はシステムログにあります。",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "起動時または更新後のチェックで、%1$s が依存する OPNsense の何かが変わったことが分かりました。後のチェックに合格するまで停止しています: %2$s。%1$s のその他の部分は動作しています。"
 }

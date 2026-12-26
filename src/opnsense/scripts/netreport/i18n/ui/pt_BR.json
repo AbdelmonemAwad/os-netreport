@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "Quem recebe o backup. Vazio: os destinatários padrão acima.",
  "Backup password": "Senha do backup",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "A senha com que o backup é criptografado; guarde-a também em outro lugar, pois sem ela o backup não pode ser aberto. Armazenada apenas neste firewall. Deixe em branco para manter a senha atual.",
- "When to send": "Quando enviar"
+ "When to send": "Quando enviar",
+ "Configuration backup": "Backup da configuração",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "A verificação na inicialização ou após uma atualização encontrou uma mudança em algo do OPNsense de que %1$s depende. O desligamento ou a reativação ainda não foi feito e é tentado a cada hora: %2$s. O log do sistema diz o motivo.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "A verificação na inicialização ou após uma atualização encontrou uma mudança em algo do OPNsense de que %1$s depende. Desligado até que uma verificação posterior passe: %2$s. O restante de %1$s funciona."
 }

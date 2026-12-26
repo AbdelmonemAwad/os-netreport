@@ -1,0 +1,273 @@
+{
+ "kit": 1,
+ "opnsense": [
+  {
+   "entry": "/usr/local/etc/rc.configure_plugins",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/etc/rc.d/configd",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/etc/rc.syshook",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/etc/rc.syshook.d/start",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/app/views/layout_partials/base_bootgrid_table.volt",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/app/views/layout_partials/base_dialog.volt",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/script/load_phalcon.php",
+   "part": "backup",
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/script/run_migrations.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/firmware/register.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/netflow/get_top_usage.py",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/unbound",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "OPNsense\\Backup\\Local",
+   "part": "backup",
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Backup\\Local::encrypt",
+   "part": "backup",
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase::searchRecordsetBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::addBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::delBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::getBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::searchBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::setBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::toggleBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModel",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModel::performValidation",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModelMigration",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModelMigration::run",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\ArrayField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\BooleanField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\CSVListField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\HostnameField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\IntegerField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\InterfaceField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\NetworkField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\OptionField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\PortField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\TextField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\UpdateOnlyTextField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::getForm",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::getFormGrid",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::indexAction",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\Messages\\Message",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdpRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "hostwatch dump_full",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "ipsec list status",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "openvpn connections",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "webgui restart",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "wireguard show",
+   "part": null,
+   "section": "configd"
+  }
+ ],
+ "own": [
+  "/usr/local/etc/cron.d/netreport",
+  "/usr/local/etc/cron.d/netreport-selfcheck",
+  "/usr/local/etc/rc.syshook.d/start/50-netreport-selfcheck",
+  "/usr/local/etc/rc.syshook.d/update/50-netreport-selfcheck",
+  "/usr/local/opnsense/mvc/app/library/OPNsense/System/Status/NetReportSelfCheckStatus.php",
+  "/usr/local/opnsense/scripts/netreport/backup.php",
+  "/usr/local/opnsense/scripts/netreport/safemode.py",
+  "/usr/local/opnsense/scripts/netreport/selfcheck.py",
+  "/usr/local/opnsense/scripts/netreport/selfcheck_core.py",
+  "/usr/local/opnsense/scripts/netreport/selfcheck_data.json",
+  "/usr/local/opnsense/scripts/netreport/selfcheck_probe.php",
+  "/usr/local/opnsense/service/conf/actions.d/actions_netreport.conf"
+ ],
+ "parts": {
+  "backup": "the weekly configuration backup"
+ },
+ "plugin": "os-netreport",
+ "record": "/var/db/os-netreport/selfcheck.json",
+ "services": true,
+ "state_dir": "/var/db/os-netreport",
+ "tag": "netreport",
+ "title": "Network Report"
+}

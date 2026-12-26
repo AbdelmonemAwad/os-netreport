@@ -116,8 +116,9 @@ The report's head says which of the two it has.
 - **A weekly configuration backup by mail** (General, off by default): `config.xml`, encrypted with
   a password of its own the way System: Configuration: Backups encrypts a download (OPNsense's own
   `OPNsense\Backup\Local`), so that page restores it with the same password. Nothing is sent
-  without a password; the report's system section says when the last one went, and it counts for
-  the backup age warning. `configctl netreport backup` sends one now.
+  without a password, nor a file that is not encrypted, which is looked at each time; the report's
+  system section says when the last one went, and it counts for the backup age warning.
+  `configctl netreport backup` sends one now.
 
 ## Alerts
 
@@ -710,6 +711,34 @@ on `main` reaches installed firewalls when it is released, not before; with no r
 Tested by `tools/test-self-update.py`, which the checks run - releases made and signed in the test with
 throwaway keys: what is taken and refused, and what an update installs - and on an XGS 3300 through the
 *Plugins* tab: [signed releases, measured](docs/signed-releases.md).
+
+<!-- selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json -->
+
+## Self-check
+
+At boot, after every update of OPNsense and after every install or update of the plugin, Network Report looks at
+what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
+templates its `contract.json` names, and what its own checks read (`configctl netreport selfcheck` runs it by
+hand). Where something of a part no longer holds, that part alone is switched off - the rest of the plugin
+and the traffic go on - and OPNsense's status, the bell in its header, names it, where it is in use, until a
+later check passes again: within the hour, at the next boot or after the next update. Each part in use that is
+switched off is an error line in the system log under `netreport`, which os-xgs-npu's problem reporter sends,
+keeps or leaves as its owner chose.
+
+| Part | Switched off | What it looks at |
+|---|---|---|
+| Configuration backup | A configuration backup is mailed only where its encryption, looked at again on the file to be mailed, is as it should be: config.xml never leaves the firewall in the clear. The reports and the alerts go on. | OPNsense's own backup encryption (OPNsense\Backup\Local, through backup.php) giving an encrypted file for a password made up at the check - its header, under it what openssl writes for a password, and none of config.xml's text in the clear, encoded or not - and that class, its encrypt() and the load_phalcon.php backup.php starts with still there. |
+
+What cannot be looked at for a while - a library of PHP's or Python's left out in the middle of an
+update, the firewall short of memory or room - is no failure: every part stays as it is, on or off,
+a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
+with the library still left out, has failed.
+
+The self-checks of all the plugins installed look one after another, never all at once. The record of the
+last one is `/var/db/os-netreport/selfcheck.json`. It cannot see what no file and no command shows: how OPNsense
+behaves with real traffic.
+
+<!-- selfcheck: end -->
 
 ## License
 

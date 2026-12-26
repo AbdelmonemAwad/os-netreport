@@ -185,5 +185,8 @@
  "Who receives the backup. Empty: the default recipients above.": "Кто получает резервную копию. Пусто: получатели по умолчанию, указанные выше.",
  "Backup password": "Пароль резервной копии",
  "The password the backup is encrypted with; keep it somewhere else too, as without it the backup cannot be opened. Stored on this firewall only. Leave empty to keep the current password.": "Пароль, которым шифруется резервная копия; храните его также в другом месте, так как без него резервную копию не открыть. Хранится только на этом межсетевом экране. Оставьте пустым, чтобы сохранить текущий пароль.",
- "When to send": "Когда отправлять"
+ "When to send": "Когда отправлять",
+ "Configuration backup": "Резервная копия конфигурации",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.": "Проверка при загрузке или после обновления обнаружила, что в OPNsense изменилось то, на что опирается %1$s. Отключение или повторное включение ещё не выполнено, попытка повторяется каждый час: %2$s. Причина указана в системном журнале.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.": "Проверка при загрузке или после обновления обнаружила, что в OPNsense изменилось то, на что опирается %1$s. Отключено до успешной последующей проверки: %2$s. Остальное в %1$s работает."
 }

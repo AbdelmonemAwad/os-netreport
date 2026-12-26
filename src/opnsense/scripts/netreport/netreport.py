@@ -249,9 +249,9 @@ class Settings:
         'xgs_alert': '1',
     }
 
-    def __init__(self):
+    def __init__(self, root=None):
         global ANON
-        self.root = ET.parse(CONFIG).getroot()
+        self.root = ET.parse(CONFIG).getroot() if root is None else root
         node = self.root.find('./OPNsense/NetReport')
         self.general = dict(self.DEFAULTS)
         self.schedules = {}
@@ -2428,10 +2428,47 @@ def backup_schedule(settings):
             'send_time': settings.get('backup_time') or '03:00'}
 
 
+# config.xml's own words: a file that holds one of them is not encrypted
+CLEAR = ('<opnsense', '<system>', '<sysctl>', '<interfaces>')
+
+
+class NotEncrypted(RuntimeError):
+    """What OPNsense gave for config.xml is not taken for an encrypted file, and why (not_encrypted())."""
+
+
+class NoFile(RuntimeError):
+    """OPNsense gave no file for config.xml. done: how its PHP ended, None where it did not in time."""
+    def __init__(self, why, done=None):
+        super().__init__(why)
+        self.done = done
+
+
+def not_encrypted(out):
+    """Why a file OPNsense gives for config.xml is not taken for an encrypted one, '' where it is: its header, then
+    what openssl writes for a password ("Salted__" and the salt, then the text encrypted) in base64, read as the
+    backup page reads it - every line but the first, the last and those with a colon. Looked at decoded: an
+    encryption that is gone and leaves the encoding shows nothing of config.xml's text before."""
+    lines = out.strip().splitlines()
+    if not lines or lines[0].strip() != '---- BEGIN config.xml ----':
+        return 'the configuration could not be encrypted'
+    try:
+        inside = base64.b64decode(''.join(line.strip() for line in lines if ':' not in line and '----' not in line), validate=True)
+    except ValueError:
+        inside = None
+    seen = [text for text in CLEAR if text in out or inside is not None and text.encode() in inside]
+    if seen:
+        return 'the encrypted configuration holds config.xml\'s text in the clear (%s)' % ', '.join(seen)
+    if inside is None or not inside.startswith(b'Salted__') or len(inside) <= 16:
+        return 'the encrypted configuration is not what openssl writes for a password'
+    return ''
+
+
 def encrypted_config(password):
     """config.xml encrypted as OPNsense's own backup page does it (OPNsense\\Backup\\Local::encrypt,
     backup.php), so that System: Configuration: Backups restores it with the password; the password
-    goes to the helper on its stdin, never on a command line"""
+    goes to the helper on its stdin, never on a command line. What comes back is looked at each time - every
+    password and key of the firewall is in that file: NotEncrypted where not_encrypted() finds it is not
+    encrypted, NoFile where nothing came back"""
     try:
         done = subprocess.run(['/usr/local/bin/php', BACKUP_PHP], input=password.encode('utf-8'),
                               capture_output=True, timeout=120)
@@ -2443,11 +2480,21 @@ def encrypted_config(password):
                 os.unlink(left)
             except OSError:
                 pass
-        raise RuntimeError('the encryption did not finish in 120 s')
+        raise NoFile('the encryption did not finish in 120 s')
     out = done.stdout.decode('utf-8', 'replace')
-    if done.returncode != 0 or not out.startswith('---- BEGIN config.xml ----'):
-        raise RuntimeError(done.stderr.decode('utf-8', 'replace').strip() or 'the configuration could not be encrypted')
+    if done.returncode != 0 or not out.strip():
+        raise NoFile(done.stderr.decode('utf-8', 'replace').strip() or 'the configuration could not be encrypted', done)
+    why = not_encrypted(out)
+    if why:
+        raise NotEncrypted(why)
     return out
+
+
+def safemode_off(part):
+    """Whether the self-check (selfcheck.py) switched a part off: its record, read by the plugin's safemode.py,
+    beside this file - imported where it is asked, as alerts.py is."""
+    import safemode
+    return safemode.off(part) is not None
 
 
 def send_backup(settings, now=None):
@@ -2461,6 +2508,15 @@ def send_backup(settings, now=None):
         password = settings.get('backup_password')
         if not password:
             raise RuntimeError('no backup password is set, so no backup is sent')
+        sealed = None
+        if safemode_off('backup'):
+            # the self-check (selfcheck.py) found OPNsense's encryption of the backup not as relied on when it
+            # last looked, up to an hour ago: looked at again now, on the file to be mailed, before anything
+            # else, and no configuration leaves the firewall where it still is not
+            try:
+                sealed = encrypted_config(password)
+            except Exception as exc:
+                raise RuntimeError('the backup is switched off by the self-check: %s' % exc) from exc
         ms = mail_settings(settings)
         rcpt = csv_list(settings.get('backup_recipients')) or recipients_for(settings, None, ms)
         entry['recipients'] = ', '.join(rcpt)
@@ -2472,7 +2528,7 @@ def send_backup(settings, now=None):
                 f'<p>{esc(body)}</p></body></html>')
         name = f'config-{settings.hostname()}-{now:%Y%m%d%H%M%S}.xml'
         send_mail(ms, rcpt, subject, page, body,
-                  (name, 'application/xml', encrypted_config(password).encode('utf-8')))
+                  (name, 'application/xml', (sealed or encrypted_config(password)).encode('utf-8')))
         b.update(last_sent=time.time(), status='sent', detail='')
         entry.update(status='sent', detail='')
         log(f'configuration backup sent to {entry["recipients"]}')
