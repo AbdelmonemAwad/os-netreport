@@ -11,6 +11,23 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.11
+
+* A self-check at boot, after every update of OPNsense or of the plugin,
+  and every hour while something is off. Where OPNsense's own encryption
+  no longer gives an encrypted file, the weekly mail of the
+  configuration alone is switched off, the log and OPNsense's status say
+  why, and the first look that passes switches it on again. The reports
+  and the alerts go on
+* Each backup is looked at before it is mailed: one that is not
+  encrypted is not sent, and the report says why
+* config.xml is read under OPNsense's lock, so a backup made during a
+  save is whole
+* What the self-check cannot look at for a while, as in the middle of an
+  update, switches nothing off; after three hours of that it has failed
+* Comments only: how a release is signed, said in the code's own terms
+  in self-update.py
+
 1.0.10
 
 * A report's heaviest users are counted from pf's states where NetFlow
@@ -54,7 +71,7 @@ Plugin Changelog
 
 1.0.6
 
-* an update installed only as its owner signed it: the release's
+* an update installed only as signed: the release's
   manifest checked with the release key this plugin carries, and the
   archive's SHA-256 and size the signed ones
 * the latest release's signature read by the tag its manifest names,
