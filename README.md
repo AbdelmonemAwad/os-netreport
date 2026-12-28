@@ -1,7 +1,9 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/banner-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/readme/banner-light.svg">
-  <img src="docs/images/readme/banner-light.svg" alt="os-netreport - A summary of the network by email, on a schedule" width="100%">
+  <source media="(min-width: 641px) and (prefers-color-scheme: dark)" srcset="https://npuforge.org/readme/top/os-netreport-dark.svg">
+  <source media="(min-width: 641px) and (prefers-color-scheme: light)" srcset="https://npuforge.org/readme/top/os-netreport-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://npuforge.org/readme/top/os-netreport-narrow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://npuforge.org/readme/top/os-netreport-narrow-light.svg">
+  <img src="https://npuforge.org/readme/top/os-netreport-light.svg" alt="os-netreport - A summary of the network by email, on a schedule. os-xgs-npu turns two, December 2024 to December 2026. Thank you to everyone who tested, reported and contributed. Happy New Year 2027." width="100%">
 </picture>
 
 > [!CAUTION]
