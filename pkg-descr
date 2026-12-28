@@ -11,6 +11,35 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.12
+
+* The outages of the gateways are counted from the log OPNsense writes
+  them to. Every report said that there was none
+* A device that joins just before a report, a preview or a download is
+  alerted all the same: it was recorded by the report, and nobody was
+  told. The devices of the first scan no longer stand in the next
+  reports as new
+* The alerts of os-useridentity are mailed too: a domain controller gone
+  silent, a directory that does not answer, an address two users share.
+  They lay in a folder nothing read. The setting is "Alerts from other
+  XGS plugins"
+* A recipient the mail server refuses is named, with the server's words,
+  in the history and in the page's answer. The mail read as sent to all
+* A weekly backup whose encryption is cut short removes its own files
+  alone. It took those of another backup or download under way
+* With "Keep sent reports" at 0 the copies kept before go within a
+  minute, as the setting's help says. They stayed for good
+* A preview whose script gives no answer says so. It said "The report
+  was sent."
+* A failed upload to Google Drive no longer counts as a backup
+* An install or an update that stops in the middle leaves the version
+  before in place and running: each file is laid down whole, by a
+  rename. The package's removal takes what a later release brought too
+* A configuration OPNsense is just saving is waited for, five seconds at
+  most: it was read as an empty one
+* The self-check looks again where its own record is damaged, and says
+  so where the disk is full
+
 1.0.11
 
 * A self-check at boot, after every update of OPNsense or of the plugin,
