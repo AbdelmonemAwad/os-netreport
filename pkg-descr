@@ -11,6 +11,10 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.12
+
+* Outages counted again, new-device alerts kept, refused recipients said
+
 1.0.11
 
 * A self-check at boot, after every update of OPNsense or of the plugin,
