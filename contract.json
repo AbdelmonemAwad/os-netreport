@@ -7,6 +7,7 @@
     "/usr/local/etc/rc.d/configd",
     "/usr/local/etc/rc.syshook",
     "/usr/local/etc/rc.syshook.d/start",
+    "/usr/local/opnsense/mvc/app/config/AppConfig.php",
     "/usr/local/opnsense/mvc/app/views/layout_partials/base_bootgrid_table.volt",
     "/usr/local/opnsense/mvc/app/views/layout_partials/base_dialog.volt",
     "/usr/local/opnsense/mvc/app/views/layout_partials/base_form.volt",
@@ -14,7 +15,8 @@
     "/usr/local/opnsense/mvc/script/run_migrations.php",
     "/usr/local/opnsense/scripts/firmware/register.php",
     "/usr/local/opnsense/scripts/netflow/get_top_usage.py",
-    "/usr/local/opnsense/scripts/unbound"
+    "/usr/local/opnsense/scripts/unbound",
+    "/usr/local/opnsense/service/templates/OPNsense/Syslog/local/gateways.conf"
   ],
   "runtime": [
     "/usr/local/bin/cscli",
@@ -94,18 +96,33 @@
     "OPNsense/Swanctl/Connections/Connection",
     "OPNsense/monit/general"
   ],
+  "texts": {
+    "/usr/local/opnsense/mvc/app/config/AppConfig.php": [
+      "public function update($path, $value)"
+    ],
+    "/usr/local/opnsense/mvc/app/library/OPNsense/Backup/Base.php": [
+      "tempnam((new AppConfig())->application->tempDir, 'php-encrypt-')"
+    ],
+    "/usr/local/opnsense/scripts/routes/gateway_watcher.php": [
+      "$mode[$report['name']] . ' -> ' . $report['status']",
+      "(Addr: %s Alarm: %s RTT: %s RTTd: %s Loss: %s)",
+      "openlog('dpinger'"
+    ]
+  },
   "unchecked": {
     "/usr/local/bin/ntopng": "ntopng's package",
     "/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml": "os-xgs-npu's",
     "/usr/local/opnsense/scripts/blocklists/feeds.json": "os-blocklists'",
     "/usr/local/opnsense/scripts/xgs": "os-xgs-npu's",
     "/var/db/os-quota/alerts": "os-quota's",
+    "/var/db/os-useridentity/alerts": "os-useridentity's",
     "/var/db/os-watchdog/reset-reason.json": "os-watchdog's",
     "/var/db/os-xgs-npu/alerts": "os-xgs-npu's",
     "/var/db/os-xgs-npu/anomaly/alerts.jsonl": "os-xgs-npu's",
     "/var/lib/php/tmp/opnsense_acl_cache.json": "OPNsense's ACL cache: core's ACL.php names it in PHP's tempDir at run time. Removed so that this plugin's pages are allowed at once",
     "/var/lib/php/tmp/opnsense_menu_cache.xml": "OPNsense's menu cache: core's MenuSystem.php names it in PHP's tempDir at run time. Removed so that the menu is read again with this plugin's entries",
-    "/var/lib/php/tmp/php-encrypt-": "the files OPNsense\\Backup\\Base names with tempnam() in PHP's tempDir while it encrypts: removed when an encryption is cut short",
+    "/var/lib/php/tmp": "PHP's own folder for temporary files, core's tempDir: a folder of the backup's own is made in it, else in the system's",
+    "/var/log/gateways/gateways_": "the daily file of OPNsense's log of its gateways, its name made at run time by the local filter Syslog/local/gateways.conf",
     "/var/log/postfix/postfix_": "os-postfix's daily log, its name made at run time",
     "config.xml OPNsense/XGS/general": "os-xgs-npu's model",
     "config.xml ipsec/phase1": "a section of config.xml that no model of OPNsense's declares at this release: read by its name",

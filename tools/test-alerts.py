@@ -376,7 +376,7 @@ def smtp_server(mode='ok', delay=0):
     """A plain mail server on 127.0.0.1; returns its port. It takes every message (SMTP_GOT has it as
     soon as the final dot is in); 'slow-dot' then waits delay seconds before its 250, 'slow-quit'
     before its answer to QUIT, and 'quit-trickle' answers QUIT with a continuation line ("221-")
-    every 0.2 seconds for delay seconds; 'quit-close' closes at QUIT."""
+    every 0.2 seconds for delay seconds; 'quit-close' closes at QUIT; 'refuse-one' refuses gone@example.com."""
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     listener.listen(5)
@@ -418,6 +418,9 @@ def smtp_server(mode='ok', delay=0):
                         time.sleep(0.2)
                     say('221 bye')
                     return
+                elif mode == 'refuse-one' and cmd.startswith('RCPT TO:<GONE@'):
+                    say('550-5.1.1 <gone@example.com>:')
+                    say('550 no such user')
                 else:
                     say('250 ok')
         except OSError:
@@ -435,6 +438,17 @@ def smtp_server(mode='ok', delay=0):
 
 def smtp_settings(port):
     return {'host': '127.0.0.1', 'port': port, 'security': 'none', 'user': '', 'password': '', 'sender': 'fw@example.com'}
+
+
+reset()
+del SMTP_GOT[:]
+refusing = smtp_settings(smtp_server('refuse-one'))
+saved_mail, nr.send_mail = nr.send_mail, lambda ms, *args, **kw: REAL_SEND_MAIL(refusing, *args, **kw)
+results = alerts.test_alert(config(recipients='admin@example.com, gone@example.com'))
+nr.send_mail = saved_mail
+check('mail: one recipient refused by the mail server, the other not: sent', (results['mail'], len(SMTP_GOT)), ('sent', 1))
+check('mail: ... and the history says who was refused, in the server\'s words', history()[0]['recipients'],
+      'admin@example.com, gone@example.com (refused: 550 5.1.1 <gone@example.com>: no such user), webhook, ntfy')
 
 reset()
 settings = config()
@@ -1070,6 +1084,7 @@ nr.run = saved_run
 alerts.XGS_OUTBOX = os.path.join(TOP, 'xgs', 'alerts')
 alerts.XGS_ANOMALY = os.path.join(TOP, 'xgs', 'anomaly', 'alerts.jsonl')
 alerts.QUOTA_OUTBOX = os.path.join(TOP, 'quota', 'alerts')
+alerts.USERID_OUTBOX = os.path.join(TOP, 'useridentity', 'alerts')
 reset()
 check('XGS: neither directory: nothing, and no error', sent_by(alerts.collect_xgs), [])
 state = alerts.State()                  # the anomaly file's first run is the one that finds it
@@ -1257,6 +1272,42 @@ reset()
 os.rmdir(alerts.QUOTA_OUTBOX)
 check('os-quota: no outbox, os-quota not installed: nothing, and no error, its key gone',
       (sent_by(alerts.collect_xgs), 'quota_failing' in nr.load_json(alerts.STATE_FILE, {})['xgs']), ([], False))
+
+
+# os-useridentity's outbox: written as its outbox.py (1.0.14) writes it - "at" a number, a temporary name that starts
+# with a dot and ends in .json too, renamed when it is whole
+def userid_outbox(name):
+    record = {'source': 'os-useridentity', 'kind': 'dc-silent', 'at': int(CLOCK), 'subject': 'Domain controller dc1 is silent',
+              'text': 'Nothing from dc1.example.com for 30 minutes.', 'facts': {'controller': 'dc1.example.com', 'minutes': 30}}
+    path = os.path.join(alerts.USERID_OUTBOX, name)
+    alerts.save_json(path, record)
+    os.utime(path, (CLOCK, CLOCK))
+
+
+reset()
+userid_outbox('dc-silent-1-2.json')
+userid_outbox('.dc-silent-3-4.json')
+sent = sent_by(alerts.collect_xgs)
+check('os-useridentity: its alert file sent as it is, with its own time',
+      [(s['kind'], s['subject'], s['text'], s['at'], s['facts'].get('source'), s['facts'].get('controller')) for s in sent],
+      [('dc-silent', 'Domain controller dc1 is silent', 'Nothing from dc1.example.com for 30 minutes.', stamp(int(CLOCK) - 60),
+        'os-useridentity', 'dc1.example.com')])
+check('os-useridentity: removed once sent; the one still being written is left alone', os.listdir(alerts.USERID_OUTBOX),
+      ['.dc-silent-3-4.json'])
+os.rename(os.path.join(alerts.USERID_OUTBOX, '.dc-silent-3-4.json'), os.path.join(alerts.USERID_OUTBOX, 'dc-silent-3-4.json'))
+check('os-useridentity: ... and goes once it is whole', ([s['subject'] for s in sent_by(alerts.collect_xgs)], os.listdir(alerts.USERID_OUTBOX)),
+      (['Domain controller dc1 is silent'], []))
+GENERAL.update(alert_webhook_url=BASE + '/fail', alert_ntfy_server='')
+MAIL['fail'] = 'example mail failure'
+userid_outbox('ldap-failing-5-6.json')
+minute(alerts.collect_xgs)
+check('os-useridentity: every channel failed: kept, and its failure kept under its own key',
+      (os.listdir(alerts.USERID_OUTBOX), sorted(nr.load_json(alerts.STATE_FILE, {})['xgs'].get('useridentity_failing') or {}),
+       nr.load_json(alerts.STATE_FILE, {})['xgs'].get('outbox_failing') or {}), (['ldap-failing-5-6.json'], ['ldap-failing-5-6.json'], {}))
+GENERAL.update(alert_webhook_url=BASE + '/hook', alert_ntfy_server=BASE + '/ntfy/')
+reset()
+os.unlink(os.path.join(alerts.USERID_OUTBOX, 'ldap-failing-5-6.json'))
+os.rmdir(alerts.USERID_OUTBOX)
 
 # the pass: a cap per collector, a deadline, and no backlog after a pause
 

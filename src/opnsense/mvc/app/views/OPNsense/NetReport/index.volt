@@ -48,6 +48,21 @@
             });
         }
 
+        /* a text of the API's as HTML: what the API gives comes escaped, so it is taken back first and escaped once */
+        function escaped(text) {
+            return $('<div/>').text(plain(text)).html();
+        }
+
+        /* a report that was asked for and did not come: the script's own words, or otherwise */
+        function showFailure(title, data, otherwise) {
+            BootstrapDialog.show({
+                type: BootstrapDialog.TYPE_WARNING,
+                title: title,
+                message: escaped((data && data.detail) || otherwise),
+                buttons: [{label: "{{ lang._('Close') }}", action: function (dialog) { dialog.close(); }}]
+            });
+        }
+
         function showResult(data) {
             const ok = data && (data.status === 'sent' || data.status === 'ok');
             let message = ok ? "{{ lang._('The report was sent.') }}" : "{{ lang._('The report was not sent.') }}";
@@ -55,7 +70,7 @@
                 message = "{{ lang._('Nothing needs attention, so the report was skipped as configured.') }}";
             }
             if (data && data.detail) {
-                message += '<br/><br/>' + $('<div/>').text(data.detail).html();
+                message += '<br/><br/>' + escaped(data.detail);
             }
             BootstrapDialog.show({
                 type: ok ? BootstrapDialog.TYPE_SUCCESS : BootstrapDialog.TYPE_WARNING,
@@ -132,7 +147,7 @@
                             if (data && data.html) {
                                 showReport("{{ lang._('Preview') }}", data.html);
                             } else {
-                                showResult(data);
+                                showFailure("{{ lang._('Preview') }}", data, "{{ lang._('No response from the report script.') }}");
                             }
                         });
                     },
@@ -150,12 +165,7 @@
                             ajaxGet('/api/netreport/service/export/' + uuid + '/' + format, {}, function (data) {
                                 icon.removeClass('fa-spinner fa-pulse');
                                 if (!data || data.status !== 'ok' || !data.data) {
-                                    BootstrapDialog.show({
-                                        type: BootstrapDialog.TYPE_WARNING,
-                                        title: "{{ lang._('Download') }}",
-                                        message: $('<div/>').text((data && data.detail) || "{{ lang._('The file could not be made.') }}").html(),
-                                        buttons: [{label: "{{ lang._('Close') }}", action: function (d) { d.close(); }}]
-                                    });
+                                    showFailure("{{ lang._('Download') }}", data, "{{ lang._('The file could not be made.') }}");
                                     return;
                                 }
                                 const raw = atob(data.data);
@@ -262,7 +272,7 @@
                         type: ok ? BootstrapDialog.TYPE_SUCCESS : BootstrapDialog.TYPE_WARNING,
                         title: "{{ lang._('Test message') }}",
                         message: (ok ? "{{ lang._('A test message was sent.') }}" : "{{ lang._('The test message could not be sent.') }}") +
-                            (data && data.detail ? '<br/><br/>' + $('<div/>').text(data.detail).html() : ''),
+                            (data && data.detail ? '<br/><br/>' + escaped(data.detail) : ''),
                         buttons: [{label: "{{ lang._('Close') }}", action: function (dialog) { dialog.close(); }}]
                     });
                 });
@@ -290,10 +300,10 @@
                             } else if (result === 'not set') {
                                 shown = "{{ lang._('not set') }}";
                             }
-                            message += '<b>' + names[channel] + '</b>: ' + $('<div/>').text(shown).html() + '<br/>';
+                            message += '<b>' + names[channel] + '</b>: ' + escaped(shown) + '<br/>';
                         });
                     } else {
-                        message = $('<div/>').text((data && data.detail) || "{{ lang._('No response from the report script.') }}").html();
+                        message = escaped((data && data.detail) || "{{ lang._('No response from the report script.') }}");
                     }
                     BootstrapDialog.show({
                         type: sent ? BootstrapDialog.TYPE_SUCCESS : BootstrapDialog.TYPE_WARNING,
@@ -339,6 +349,8 @@
                         ajaxGet('/api/netreport/service/view/' + $(this).data('file'), {}, function (data) {
                             if (data && data.html) {
                                 showReport("{{ lang._('Sent report') }}", data.html);
+                            } else {
+                                showFailure("{{ lang._('Sent report') }}", data, "{{ lang._('No response from the report script.') }}");
                             }
                         });
                     });

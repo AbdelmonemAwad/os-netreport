@@ -16,6 +16,8 @@ off, with stand-ins and no OPNsense; the common part is tools/test-selfcheck-cor
     text in the clear - as it is or encoded - or one that openssl did not write fails; no file at all fails, and is
     no answer where something was short; the backup off: not looked at, not in use;
   - backup.php reads config.xml under the lock a save of OPNsense's holds;
+  - what OPNsense's encrypt() writes beside its output - the password, config.xml - goes into a folder of this run's
+    own, and is gone however the run ends; another backup under way keeps its files;
   - send_backup(), while the backup is off, looks at the file to be mailed first, and mails only one that is
     encrypted, as it does whatever the self-check says;
   - selfcheck_data.json: what backup.php loads of OPNsense is the backup's, and the scheduler's cron entry and
@@ -148,6 +150,18 @@ for what, fail, room, linked, failed, want in (
        'no file at all - %s - %s: %s' % (what, 'fails' if failed else 'is no answer', result['reason']))
 core.run, tempfile.TemporaryFile = real_run, real_room
 answer['fail'] = None
+real_folder, asked[:] = tempfile.mkdtemp, []
+
+
+def no_folder(**_kwargs):
+    raise OSError(28, 'No space left on device')
+
+
+tempfile.mkdtemp = no_folder
+result = core.results_of('backup-encrypted', 'backup', selfcheck.backup_encrypted)
+tempfile.mkdtemp = real_folder
+ok(result['ok'] is None and 'no folder for the encryption' in result['reason'] and 'No space left' in result['reason'] and asked == [],
+   'no folder can be made for the encryption: no answer, and no configuration written anywhere (%s)' % result['reason'])
 values['backup_mail'] = '0'
 asked.clear()
 ok(selfcheck.backup_encrypted() == '' and asked == [] and selfcheck.in_use() == {'backup': False},
@@ -226,6 +240,98 @@ if shutil.which('php'):
     other.wait()
     ok('given %d bytes, ends </opnsense>' % len(WHOLE) in ran.stdout,
        'backup.php while OPNsense saves its configuration waits for the save, %.1f s, and takes it whole: %s' % (time.monotonic() - began, ran.stdout or ran.stderr))
+
+    # what encrypt() writes for openssl: a stand-in of OPNsense's AppConfig and Backup\Base (26.7.11), which says where
+    # it wrote and takes as long as it is told
+    php_tmp, own, plain = (os.path.join(WORK, name) for name in ('php-tmp', 'own', 'plain'))
+    where, wait = os.path.join(WORK, 'where'), os.path.join(WORK, 'wait')
+    for folder in (php_tmp, os.path.join(own, 'script'), os.path.join(plain, 'script')):
+        os.makedirs(folder)
+    CLASS = '''namespace OPNsense\\Backup {
+class Local
+{
+    public function encrypt($data, $pass)
+    {
+        $file = tempnam(%s, 'php-encrypt-');
+        file_put_contents($file, $pass);
+        file_put_contents("{$file}.dec", $data);
+        file_put_contents(%s, $file);
+        sleep((int)file_get_contents(%s));
+        unlink("{$file}.dec");
+        unlink($file);
+        return file_get_contents(%s);
+    }
+}
+}
+'''
+    APPCONFIG = '''<?php
+namespace OPNsense\\Core {
+class AppConfig
+{
+    private static $data = ['application' => ['tempDir' => %s]];
+
+    public function __get($name)
+    {
+        return json_decode(json_encode(self::$data))->$name;
+    }
+
+    public function update($path, $value)
+    {
+        $tmp = &self::$data;
+        foreach (explode('.', $path) as $key) {
+            if (!isset($tmp[$key])) {
+                return false;
+            }
+            $tmp = &$tmp[$key];
+        }
+        $tmp = $value;
+        return true;
+    }
+}
+}
+'''
+    good = os.path.join(WORK, 'good')
+    with open(good, 'w', encoding='utf-8') as handle:
+        handle.write(GOOD)
+    quoted = tuple(json.dumps(path) for path in (where, wait, good))
+    with open(os.path.join(own, 'script', 'load_phalcon.php'), 'w', encoding='utf-8') as handle:
+        handle.write(APPCONFIG % json.dumps(php_tmp) + CLASS % (('(new \\OPNsense\\Core\\AppConfig())->application->tempDir',) + quoted))
+    with open(os.path.join(plain, 'script', 'load_phalcon.php'), 'w', encoding='utf-8') as handle:
+        handle.write('<?php\n' + CLASS % ((json.dumps(php_tmp),) + quoted))
+    others = [os.path.join(php_tmp, name) for name in ('php-encrypt-Oth3rs', 'php-encrypt-Oth3rs.dec')]
+    for path in others:
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write('of a backup under way')
+
+    def left():
+        return sorted(os.listdir(php_tmp))
+
+    def encrypts(stand_in, seconds, limit=60):
+        with open(wait, 'w', encoding='utf-8') as handle:
+            handle.write(str(seconds))
+        netreport.ENCRYPT_LIMIT = limit
+        netreport.subprocess = types.SimpleNamespace(TimeoutExpired=subprocess.TimeoutExpired, run=lambda argv, **kw: subprocess.run(
+            ['php', '-d', 'auto_prepend_file=' + before, '-d', 'include_path=' + stand_in] + argv[1:], **kw))
+        try:
+            return netreport.encrypted_config('x')
+        except netreport.NoFile as error:
+            return error
+
+    netreport.PHP_TMP = php_tmp
+    only_others = sorted(os.path.basename(path) for path in others)
+    said = encrypts(own, 0)
+    with open(where, encoding='utf-8') as handle:
+        folder = os.path.dirname(handle.read())
+    ok(said == GOOD and os.path.dirname(folder) == php_tmp and left() == only_others,
+       'encrypt() writes the password and config.xml into a folder of this run\'s own (%s), and it is gone after' % os.path.basename(folder))
+    said = encrypts(own, 30, limit=4)
+    with open(where, encoding='utf-8') as handle:
+        folder, was = os.path.dirname(handle.read()), folder
+    ok(isinstance(said, netreport.NoFile) and said.done is None and 'did not finish in 4 s' in str(said) and folder != was,
+       'an encryption cut short is no file, and no answer to the self-check (%s)' % said)
+    ok(left() == only_others, 'what it had written is gone - the password, config.xml - and another backup under way keeps its files: %s' % left())
+    said = encrypts(plain, 0)
+    ok(said == GOOD, 'an OPNsense whose tempDir cannot be set: the backup is encrypted all the same (%d bytes)' % len(str(said)))
 else:
     print('skip backup.php itself: no php here')
 

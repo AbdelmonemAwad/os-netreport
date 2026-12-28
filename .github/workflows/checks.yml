@@ -51,13 +51,24 @@ jobs:
       - name: self-update.py takes a release only as signed
         run: python3 tools/test-self-update.py
 
+      # And how install/install.sh lays a release down: install/copy-files.sh, each file whole, and none of them
+      # where the disk has no room for all; the release keys the release holds and no other; and configd restarted
+      # though another plugin's install restarts it at that moment.
+      - name: A release's files laid down whole or not at all
+        run: python3 tools/test-copy-files.py
+
+      # install/install.sh lays src/ down whole; install/uninstall.sh names what it removes.
+      - name: Every file the installer lays down is removed by the uninstaller
+        run: sh tools/check-uninstall.sh .
+
       # The alert layer and its collectors (alerts.py) against logs, files and answers made up in the
       # test, the webhook and ntfy a server on 127.0.0.1: nothing of a firewall needed.
       - name: alerts.py sends what it should, once
         run: python3 tools/test-alerts.py
 
       # The report's VPN, web activity, applications and mail sections against recorded-format answers,
-      # logs and a stand-in ntopng on 127.0.0.1.
+      # logs and a stand-in ntopng on 127.0.0.1; its gateways' outages and its last remote backup against
+      # OPNsense's own log lines.
       - name: the report's newer sections read what they should
         run: python3 tools/test-sections.py
 
@@ -67,7 +78,8 @@ jobs:
         run: python3 tools/test-pdf.py
 
       # The report as a file (HTML, PDF, CSV) and in the mail, a schedule's filters and the audit
-      # section, against a recorded-format audit log and stand-ins for the firewall's answers.
+      # section, against a recorded-format audit log and stand-ins for the firewall's answers; the devices
+      # it records and those it leaves to the alert, the copies kept, a recipient the mail server refuses.
       - name: the report's files, filters and audit section
         run: python3 tools/test-export.py
 
@@ -81,6 +93,21 @@ jobs:
       # and NetFlow still read, as before, on a plain OPNsense whose local interface it captures.
       - name: the heaviest users counted from pf's states, against a known amount
         run: python3 tools/test-usage.py
+
+      # The page's API, each action with configd's answer and without one: a preview that did not come is
+      # never shown as a report.
+      - name: the page's API says what the script said, or that it said nothing
+        run: php tools/test-mvc.php
+
+      # The page's script under node: what each dialog says when it went well, when not, and when nothing came
+      # back; a mail server's words shown as it said them, no markup of theirs run.
+      - name: the page's script, its dialogs
+        run: node tools/test-page.js
+
+      # Each script that reads config.xml, while OPNsense saves it: the file is emptied first and written
+      # when the new text is built, and what it says is waited for, not taken for the defaults.
+      - name: The configuration read while it is saved
+        run: python3 tools/test-config-read.py
 
   syntax:
     name: syntax
@@ -105,6 +132,9 @@ jobs:
           files=(src/**/*.php)
           [ ${#files[@]} -gt 0 ] || { echo "no PHP here"; exit 0; }
           for f in "${files[@]}"; do php -l "$f"; done
+
+      - name: JavaScript
+        run: node --check tools/test-page.js
 
       - name: XML
         run: |

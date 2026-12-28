@@ -22,6 +22,13 @@ rm -f /usr/local/etc/rc.syshook.d/start/50-netreport-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-netreport-selfcheck \
     /usr/local/etc/cron.d/netreport-selfcheck \
     /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/NetReportSelfCheckStatus.php
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/netreport.pkgsave \
+    /usr/local/etc/cron.d/netreport-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-netreport-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/60-netreport.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-netreport-selfcheck.pkgsave
 # selfcheck: end
 # its record too, so that a later install looks for itself and holds nothing off from before
 rm -rf /var/db/os-netreport

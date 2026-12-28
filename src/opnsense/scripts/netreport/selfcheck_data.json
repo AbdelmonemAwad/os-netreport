@@ -22,6 +22,11 @@
    "section": "files"
   },
   {
+   "entry": "/usr/local/opnsense/mvc/app/config/AppConfig.php",
+   "part": null,
+   "section": "files"
+  },
+  {
    "entry": "/usr/local/opnsense/mvc/app/views/layout_partials/base_bootgrid_table.volt",
    "part": null,
    "section": "files"
@@ -53,6 +58,11 @@
   },
   {
    "entry": "/usr/local/opnsense/scripts/unbound",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/service/templates/OPNsense/Syslog/local/gateways.conf",
    "part": null,
    "section": "files"
   },
@@ -245,6 +255,41 @@
    "entry": "wireguard show",
    "part": null,
    "section": "configd"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/app/config/AppConfig.php: public function update($path, $value)",
+   "part": null,
+   "path": "/usr/local/opnsense/mvc/app/config/AppConfig.php",
+   "section": "texts",
+   "text": "public function update($path, $value)"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/app/library/OPNsense/Backup/Base.php: tempnam((new AppConfig())->application->tempDir, 'php-encrypt-')",
+   "part": null,
+   "path": "/usr/local/opnsense/mvc/app/library/OPNsense/Backup/Base.php",
+   "section": "texts",
+   "text": "tempnam((new AppConfig())->application->tempDir, 'php-encrypt-')"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/routes/gateway_watcher.php: $mode[$report['name']] . ' -> ' . $report['status']",
+   "part": null,
+   "path": "/usr/local/opnsense/scripts/routes/gateway_watcher.php",
+   "section": "texts",
+   "text": "$mode[$report['name']] . ' -> ' . $report['status']"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/routes/gateway_watcher.php: (Addr: %s Alarm: %s RTT: %s RTTd: %s Loss: %s)",
+   "part": null,
+   "path": "/usr/local/opnsense/scripts/routes/gateway_watcher.php",
+   "section": "texts",
+   "text": "(Addr: %s Alarm: %s RTT: %s RTTd: %s Loss: %s)"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/routes/gateway_watcher.php: openlog('dpinger'",
+   "part": null,
+   "path": "/usr/local/opnsense/scripts/routes/gateway_watcher.php",
+   "section": "texts",
+   "text": "openlog('dpinger'"
   }
  ],
  "own": [

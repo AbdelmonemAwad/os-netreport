@@ -165,7 +165,7 @@ nr.ntopng_apps = lambda st, n: ([], '')
 REAL_SYSTEM_INFO = nr.system_info
 nr.system_info = lambda st, t: {'version': '26.7', 'uptime': '1 h', 'load': '0', 'temp': 0, 'mem': '?', 'disk': '?',
                                 'disk_pct': 0, 'smart_ok': True, 'smart': '', 'backup_ts': 1, 'backup': 'x', 'tunnels': []}
-nr.update_devices = lambda st: ({'02:00:00:00:00:aa': {'ip': '192.168.1.20', 'first_seen': DAY.timestamp() + 60,
+nr.update_devices = lambda st, record=True: ({'02:00:00:00:00:aa': {'ip': '192.168.1.20', 'first_seen': DAY.timestamp() + 60,
                                                        'vendor': 'Acme', 'name': 'laptop'}}, [], {})
 SCHED = {'uuid': 'u1', 'description': 'Daily', 'language': 'en_US', 'top_n': '5', 'compare': '0', 'period': 'day',
          'sections': 'summary,dns,web,security,devices,system', 'filter_device': '192.168.1.20'}
@@ -187,6 +187,11 @@ check('on: none in the CSV', sorted(w for w in real if w in csvdata), [])
 check('on: the same value in the CSV', mask in csvdata, True)
 again = nr.build_report(settings('<anonymize>1</anonymize>'), SCHED, start, end)[1]
 check('two reports in a row: the same device, the same value', mask in again, True)
+no_vpn, nr.vpn_report = nr.vpn_report, lambda st, a, b: {'tunnels': [], 'log_since': None, 'sessions': [
+    ('OpenVPN', 'Road warriors', 'alice', '203.0.113.9', 1.0, 5), ('IPsec', 'Phones', 'bob@example.com', '203.0.113.10', 1.0, 4)]}
+page = nr.build_report(settings('<anonymize>1</anonymize>'), dict(SCHED, sections='vpn', filter_device=''), start, end)[1]
+nr.vpn_report = no_vpn
+check('on: the users of the VPN\'s sessions are masked too', ([w for w in ('alice', 'bob') if w in page], page.count('name-')), ([], 2))
 
 # ---------------------------------------------------------------- an alert, masked
 
@@ -298,7 +303,7 @@ SYS = dict(SCHED, sections='summary,system', filter_device='')
 s = settings('<backup_mail>1</backup_mail>')
 _, page, _, issues = nr.build_report(s, SYS, start, end)
 check('on with no password: said under Needs your attention', ('warn', nr.texts('en_US')['i_backup_nopass']) in issues, True)
-check('the system section has the line of the backup by mail',nr.texts('en_US')['backup_mail_row'] in page, True)
+check('the system section has the line of the backup by mail', nr.texts('en_US')['backup_mail_row'] in page, True)
 s = settings('<backup_mail>0</backup_mail>')
 _, page, _, issues = nr.build_report(s, SYS, start, end)
 check('off: no line, no warning', (nr.texts('en_US')['backup_mail_row'] in page,

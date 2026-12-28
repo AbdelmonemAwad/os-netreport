@@ -53,7 +53,7 @@ Tested on OPNsense 26.7.
 - **Internet usage**: download and upload for the period, month to date, traffic through VPN
   tunnels, compared with the previous period.
 - **Connection quality**: state, latency and loss of each monitored gateway, outage alarms in
-  the period.
+  the period: each time it went down, as OPNsense's own log of its gateways has it.
 - **VPN**: each IPsec, OpenVPN and WireGuard connection with its state now, its outages in the
   period and the time it was down, and who is connected now - user, address, since when and
   traffic, as each service counts it.
@@ -105,8 +105,9 @@ The report's head says which of the two it has.
   [Alerts](#alerts)).
 - If the firewall is off at the scheduled time, the report goes out when it comes back (up to
   12 hours late).
-- Preview, download and "send now" buttons, a history of everything sent, and copies of sent
-  reports kept on the firewall for a configurable number of days.
+- Preview, download and "send now" buttons, a history of everything sent - with a recipient the mail
+  server refused while it took the mail for the others, in its own words - and copies of sent
+  reports kept on the firewall for a configurable number of days (with 0, none: those kept before go too).
 - The report as a file, attached to its mail or downloaded from the page: HTML as the mail
   shows it, PDF for printing (Arabic and Persian right to left), or CSV with each table's rows
   for a spreadsheet.
@@ -138,7 +139,7 @@ off). They are written in the *Alert language*, with times in the firewall's loc
 | VPN tunnel down / back | An IPsec connection has no IKE session ESTABLISHED with a child SA INSTALLED (one still connecting, a peer that does not answer, is not up), a WireGuard peer's last handshake is 180 seconds old or older, an OpenVPN instance configured and enabled is not running (it exited, and took its management socket with it), its socket refuses, or a client instance is not connected; a server that is not running or refuses takes its clients down with it, and a client that left its server is down - with the same two reads as the gateways. A connection that has not been up since the plugin started following it is not reported down; a command that fails is unknown, never down. | `vpn_alert` (on) |
 | Hardware watchdog reset | os-watchdog recorded that the hardware watchdog caused the last restart (`/var/db/os-watchdog/reset-reason.json`): its field `watchdog` true, where the record has the field (false is another cause, null that it cannot tell: no alert), or else bit 25 among the record's bits; one alert per boot, with the reasons. It is kept until a channel takes it - tried again each minute, and dropped after 24 hours - so that one tried before the WAN is up after the restart is not lost. | `watchdog_alert` (on) |
 | Command-and-control list | A device of the firewall's own networks (IPv4 or IPv6) tried to reach an address on a command-and-control list that os-blocklists blocks with its log on, on its rule `Block Lists: blocklists_<id> out` or `... from inside` (a connection to one of the firewall's own addresses, which a list may hold, is not counted); one alert the first time an address is seen, with its name and MAC where they are known, the list, the destination and the time. The device is also listed in the report's security section. | `c2_alert` (on) |
-| From other XGS plugins | What os-xgs-npu and os-quota leave for this plugin (below): os-quota's when a quota comes near its limit and when it goes over. | `xgs_alert` (on) |
+| From other XGS plugins | What os-xgs-npu, os-quota and os-useridentity leave for this plugin (below): os-quota's when a quota comes near its limit and when it goes over; os-useridentity's when a domain controller it watches goes silent, when the directory does not answer, and when two users share an address. | `xgs_alert` (on) |
 | New device | A device joined the local network for the first time (within five minutes). | `new_device_alert` (on) |
 
 Each collector's first run only records where things are (log offsets, states, the last id), so
@@ -232,6 +233,9 @@ os-xgs-npu's alert files go once each (a file is removed once sent), and its ano
 - **Taken from os-quota** (none existing is normal): `/var/db/os-quota/alerts/*.json`, a quota near its
   limit or over it, one alert a file in the same form as os-xgs-npu's below, taken the same way and under
   the same setting; its failing files are kept apart from os-xgs-npu's, as the two may hold one name.
+- **Taken from os-useridentity** (none existing is normal): `/var/db/os-useridentity/alerts/*.json`, the
+  alerts its Settings page speaks of, in the same form, taken the same way and under the same setting, its
+  failing files kept apart too. A name that starts with a dot is a file still being written.
 - **Taken from os-xgs-npu** (neither existing is normal):
   - `/var/db/os-xgs-npu/alerts/*.json`, one alert a file
     (`{"source", "kind", "at", "subject", "text", "facts"}`): sent, then removed; kept while every
@@ -344,7 +348,7 @@ missing simply show "no data".
 | Section | Source | Needed |
 | --- | --- | --- |
 | Internet usage | vnstat | `os-vnstat` plugin |
-| Connection quality | dpinger gateway monitoring, system log | gateway monitoring enabled |
+| Connection quality | dpinger gateway monitoring; outages from OPNsense's log of its gateways (`/var/log/gateways/gateways_YYYYMMDD.log`: each change of a gateway's state into `down`) | gateway monitoring enabled |
 | VPN | `configctl ipsec list status`, `openvpn connections`, `wireguard show` (what each status page reads); outages from the alerts' tunnel watch | a VPN configured |
 | DNS filtering | Unbound query database | Unbound with reporting enabled |
 | Web activity by device | Unbound query database, by client | Unbound DNS statistics on (Reporting: Unbound DNS, its settings) |
@@ -353,7 +357,7 @@ missing simply show "no data".
 | Devices | ARP table, host discovery; per-device usage from NetFlow, or from pf's states counted by the plugin (below) | nothing; NetFlow (Reporting: NetFlow) is read where it captures the local interface |
 | Mail | the mail server's log, `/var/log/postfix/` | `os-postfix` |
 | Audit log | `/var/log/audit/audit_YYYYMMDD.log`: the web GUI's `Successful login for user '<name>' from: <address>`, sshd's `Accepted <method> for <name> from <address> port <n>`, the failed sign-ins as the login alert reads them (see [Where the alerts are read from](#where-the-alerts-are-read-from)), and `user <name>@<address> changed configuration to <backup> in <page> <description>`, which OPNsense writes with every save | nothing (OPNsense keeps the audit log for as long as System: Settings: Logging says) |
-| Firewall health | sysctl, `smartctl`, system log | `os-smart` for SMART (optional) |
+| Firewall health | sysctl, `smartctl`; the last remote backup from the system log (see [Known limitations](#known-limitations)) | `os-smart` for SMART (optional) |
 
 ### Per-device usage
 
@@ -529,6 +533,8 @@ not be updated either. Build a new package from a newer tag and `pkg add -f` it.
   minute (`/usr/local/etc/cron.d/netreport`); it runs the alert collectors, counts each device's
   traffic from pf's states where a report takes it from there (still while the run before is
   building its reports), sends whatever is due and scans the LAN for new devices every five minutes.
+  A report, a preview and a download look at the devices there are at that moment too, and leave one
+  they are the first to see to that scan, which alerts it.
 - `src/opnsense/scripts/netreport/usage.py` is that count (see [Per-device usage](#per-device-usage)):
   one read of `pfctl -vvs state`, what each device moved since the last one, and the counts a
   report asks for.
@@ -536,6 +542,8 @@ not be updated either. Build a new package from a newer tag and `pkg add -f` it.
   [Alerts](#alerts)); `alerts.py test` sends a test alert.
 - `src/opnsense/scripts/netreport/backup.php` encrypts `config.xml` for the weekly backup with
   OPNsense's own backup class; it takes the password on its standard input, never on a command line.
+  What OPNsense writes for `openssl` meanwhile - the password and `config.xml` - is in a folder of that
+  run's own (0700, in PHP's temporary folder), removed whole when it ends or is cut short after 120 s.
 - `src/opnsense/scripts/netreport/pdf.py` writes the PDF, with nothing to install: Python's
   standard library and the DejaVu Sans font shipped beside it (`fonts/`, its licence in
   `fonts/LICENSE`), of which each PDF carries the letters it uses, so that any reader shows it;
@@ -606,6 +614,26 @@ Measured, not changed by this plugin: Norwegian (`no_NO`) has no locale in the b
 OPNsense 26.7.9_1 (`setlocale` fails), so the page is in English there, though its catalogue
 holds `When to send`.
 
+On 2026-12-28, 22:04-22:38 UTC, on the second XGS 3300 with OPNsense 26.7.11: the changes after 1.0.11,
+each step with 1.0.11 first and then with them. The mail server was a small one on the appliance itself
+that refuses one address.
+
+- **Outages.** The gateways' log of the week holds 60 lines of the gateway going down. 1.0.11's preview
+  said *Outage alarms* 0, the new one 60.
+- **A device that joins, and a preview at once.** 1.0.11's preview recorded the device, and the scan
+  after it alerted nothing. With the change the scan found it new and the alert was mailed.
+- **An alert in os-useridentity's form.** 1.0.11 left it in its folder; it is mailed within the minute.
+- **A refused recipient.** 1.0.11 said that the mail went to both. The history and the page's answer now
+  name the one refused, with the server's words: `550 5.1.1 no such person here`.
+- **An encryption cut short**, a file of another backup beside it: 1.0.11 took the other's file away. It
+  stays now.
+- ***Keep sent reports* set to 0**, two copies kept: with 1.0.11 both were there a minute later and offered
+  in the History tab. None is now.
+- **Preview while the report's script gives no answer.** 1.0.11 said "The report was sent."; the page now
+  says "No response from the report script."
+- **The page.** Its three tabs, a preview, and the report as HTML, PDF and CSV, with no error in the
+  browser's console.
+
 Not tested:
 
 - the dialog seen in a browser in Japanese, Chinese and Arabic: it is photographed at a later
@@ -628,7 +656,7 @@ Not tested:
   minutes within two days, an hour after - takes that row in proportion to the part inside the
   period: a week's or a month's report whose time is not on the hour shares the hour it begins in.
 - The "new device" list relies on the ARP table, so devices that are only on IPv6 are not
-  detected.
+  detected. What is there at the first scan is recorded as known, not as new.
 - A WireGuard peer counts as up while its last handshake is less than 180 seconds old. A peer
   that carries no traffic and has no persistent keepalive set handshakes less often, and reads as
   down; set a keepalive on such a peer, or turn the VPN alert off.
@@ -666,12 +694,17 @@ Not tested:
   scan is recorded as known, not as new. Should it go, or lose its address, the report says so in
   its head and shows the Local network's devices.
 - Mask addresses finds addresses and MAC addresses in what a report says by their form, and device
-  names where the report names a device (and a WireGuard peer's name in the VPN section). A user
-  name - an administrator's in the audit log, an IPsec or OpenVPN user - is not masked, nor a domain
-  name, which can name a device's owner as well. Reports archived before it was turned on keep what
-  they said; the device list kept on the firewall itself is not masked.
+  names where the report names a device (and in the VPN section a WireGuard peer's name and a
+  session's user). A user name elsewhere - an administrator's in the audit log - is not masked, nor
+  a domain name, which can name a device's owner as well. Reports archived before it was turned on keep
+  what they said; the device list kept on the firewall itself is not masked.
 - The weekly backup is the configuration only, as System: Configuration: Backups downloads it -
   not the RRD data or anything else that page can include.
+- The last remote backup is the last one OPNsense's log names. Its Google Drive and SFTP backups write a
+  line for each copy, and make one only when the configuration has changed: on a firewall left as it is
+  for longer than the *Backup age warning* says (2 days by default), the last copy is that old, and still
+  the current one. Its Git, Nextcloud and mail backups write no such line, so with one of them alone the
+  report says that no backup was recorded. Set the warning to 0 where either is in the way.
 - Some languages change word forms with the number (Polish, Russian, Ukrainian and others).
   The wording was chosen to read well for most numbers, but not every count is grammatically
   perfect.
@@ -713,6 +746,8 @@ on `main` reaches installed firewalls when it is released, not before; with no r
 Tested by `tools/test-self-update.py`, which the checks run - releases made and signed in the test with
 throwaway keys: what is taken and refused, and what an update installs - and on an XGS 3300 through the
 *Plugins* tab: [signed releases, measured](docs/signed-releases.md).
+How a release is laid down is tested by `tools/test-copy-files.py`: each file whole, by a rename, and none of
+them where the disk has no room for all; and what the package's removal takes of a release installed over it.
 
 <!-- selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json -->
 
@@ -736,7 +771,8 @@ update, the firewall short of memory or room - is no failure: every part stays a
 a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
 with the library still left out, has failed.
 
-The self-checks of all the plugins installed look one after another, never all at once. The record of the
+The self-checks of all the plugins installed look one after another, so that they do not load the firewall
+together; one that has waited half an hour for its turn looks all the same. The record of the
 last one is `/var/db/os-netreport/selfcheck.json`. It cannot see what no file and no command shows: how OPNsense
 behaves with real traffic.
 

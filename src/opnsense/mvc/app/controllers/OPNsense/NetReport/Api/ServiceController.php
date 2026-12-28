@@ -59,8 +59,13 @@ class ServiceController extends ApiControllerBase
         if (!$this->validUuid($uuid)) {
             return ['status' => 'failed', 'detail' => gettext('Save the schedule first.')];
         }
+        $page = $this->run('preview', [$uuid]);
+        if (strncmp($page, '<!DOCTYPE', 9) !== 0) {
+            /* no report: the script failed, or took longer than run() waits, or configd does not have the action yet */
+            return ['status' => 'failed', 'detail' => gettext('No response from the report script.')];
+        }
         /* base64: API output is html-escaped, the report is a full page shown in an iframe */
-        return ['status' => 'ok', 'html' => base64_encode($this->run('preview', [$uuid]))];
+        return ['status' => 'ok', 'html' => base64_encode($page)];
     }
 
     /**
