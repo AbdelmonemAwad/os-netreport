@@ -315,7 +315,7 @@ STUBS = {'vnstat_volume': lambda dev, a, b: {'rx': 0, 'tx': 0, 'ok': False}, 'vn
                                                         'out_sigs': [], 'out_hosts': []},
          'crowdsec': lambda a: {'ok': False, 'alerts': 0, 'bans': 0}, 'vpn_report': lambda st, a, b: None,
          'mail_stats': lambda a, b, n: {'ok': False}, 'suricata_apps': lambda a, b, n: {'ok': False},
-         'ntopng_apps': lambda st, n: ([], ''), 'update_devices': lambda st: ({}, [], {}),
+         'ntopng_apps': lambda st, n: ([], ''), 'update_devices': lambda st, record=True: ({}, [], {}),
          'system_info': lambda st, t: {'version': '26.7', 'uptime': '1 h', 'load': '0', 'temp': 0, 'mem': '?', 'disk': '?',
                                        'disk_pct': 0, 'smart_ok': True, 'smart': '', 'backup_ts': 1, 'backup': 'x',
                                        'tunnels': []}}

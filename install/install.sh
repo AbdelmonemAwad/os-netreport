@@ -17,11 +17,22 @@
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 
-# plugin files: src/ maps to /usr/local. The public keys a release must be signed with for
-# self-update.py to install it (its SIGNED RELEASES) are the set this tree holds and no other: the
-# installed ones go first, so a key the tree dropped goes with this install.
-rm -rf /usr/local/opnsense/scripts/netreport/release-keys
-cp -R "${HERE}/src/" /usr/local/
+# Syntax first, on the tree about to be copied, so nothing with an error is ever copied. The Python is
+# compiled into a directory of its own, removed after, not beside the tree's files.
+for f in $(find "${HERE}/src" -name '*.php' -o -name '*.inc'); do
+    php -l "$f" > /dev/null
+done
+PYC=$(mktemp -d -t os-netreport-check)
+trap 'rm -rf "${PYC}"' EXIT
+for f in $(find "${HERE}/src" -name '*.py'); do
+    PYTHONPYCACHEPREFIX="${PYC}" python3 -m py_compile "$f"
+done
+rm -rf "${PYC}"
+trap - EXIT
+
+# plugin files: src/ maps to /usr/local. copy-files.sh lays each of them down whole or not at all, and
+# leaves the release keys this tree holds and no other.
+sh "${HERE}/install/copy-files.sh" "${HERE}/src" /usr/local/ os-netreport
 chmod 644 /usr/local/opnsense/scripts/netreport/release-keys/*.pub
 chmod 755 /usr/local/opnsense/scripts/netreport/netreport.py
 chmod 755 /usr/local/opnsense/scripts/netreport/alerts.py
@@ -35,15 +46,6 @@ chmod 755 /usr/local/opnsense/scripts/netreport/self-update.py
 # install's cron entry goes.
 rm -f /usr/local/etc/cron.d/netreport-update
 
-# syntax check before anything is reloaded
-for f in $(find "${HERE}/src" -name '*.php'); do
-    php -l "$f" > /dev/null
-done
-python3 -m py_compile /usr/local/opnsense/scripts/netreport/netreport.py
-python3 -m py_compile /usr/local/opnsense/scripts/netreport/alerts.py
-python3 -m py_compile /usr/local/opnsense/scripts/netreport/pdf.py
-python3 -m py_compile /usr/local/opnsense/scripts/netreport/usage.py
-
 # Where the page goes in the menu: XGS when os-xgs-npu is installed, Reporting when it is not.
 # OPNsense's menu file takes no condition, so place-menu.sh writes it from menu/ and says which.
 chmod 755 /usr/local/opnsense/scripts/netreport/place-menu.sh
@@ -56,7 +58,9 @@ if [ -f /usr/local/opnsense/mvc/script/run_migrations.php ]; then
 fi
 
 # reload configd actions, menu and ACL caches (in /var/lib/php/tmp on 26.7, /tmp before it)
-service configd restart > /dev/null
+# configd is asked again where another plugin's install was starting it at that moment, which its rc
+# script answers with an error
+service configd restart > /dev/null || { sleep 2; service configd restart > /dev/null; }
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
 
@@ -77,6 +81,13 @@ configctl webgui restart > /dev/null 2>&1 || true
 chmod 755 /usr/local/opnsense/scripts/netreport/selfcheck.py /usr/local/opnsense/scripts/netreport/selfcheck_probe.php \
     /usr/local/etc/rc.syshook.d/start/50-netreport-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-netreport-selfcheck
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/netreport.pkgsave \
+    /usr/local/etc/cron.d/netreport-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-netreport-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/60-netreport.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-netreport-selfcheck.pkgsave
 /usr/sbin/daemon -f /usr/local/opnsense/scripts/netreport/selfcheck.py --after install --wait > /dev/null 2>&1 || true
 # selfcheck: end
 

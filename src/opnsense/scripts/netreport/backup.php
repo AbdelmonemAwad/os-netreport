@@ -39,13 +39,18 @@
  * config.xml encrypted as System: Configuration: Backups encrypts a download - with the same class,
  * OPNsense\Backup\Local, so that page restores it with the password. The password comes on stdin
  * (netreport.py's weekly backup), the encrypted file goes to stdout. Exit 2: no password, 1: failed.
+ * The argument is a folder of this run's own, for the files OPNsense writes for openssl.
  */
 
 require_once('script/load_phalcon.php');
 
-/* OPNsense's encrypt writes the password and config.xml beside its output for openssl: readable by
- * root alone while they are there */
+/* OPNsense's encrypt writes the password and config.xml beside its output for openssl, in its tempDir: readable by
+ * root alone while they are there, and in the folder named, which netreport.py removes whole when this has ended or
+ * was cut short. An OPNsense whose tempDir cannot be set has them where it puts them. */
 umask(0077);
+if (isset($argv[1]) && is_dir($argv[1]) && method_exists('OPNsense\Core\AppConfig', 'update')) {
+    (new OPNsense\Core\AppConfig())->update('application.tempDir', $argv[1]);
+}
 
 $pass = stream_get_contents(STDIN);
 if ($pass === false || $pass === '') {

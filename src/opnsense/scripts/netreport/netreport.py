@@ -69,6 +69,7 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import smtplib
 import ssl
 import subprocess
@@ -87,6 +88,8 @@ from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
 
 CONFIG = '/conf/config.xml'
+SAVE_WAIT = 5.0         # seconds a save of config.xml under way is waited for, at most
+SAVE_LOOK = 0.1         # and between two looks at it meanwhile
 STATE_DIR = '/var/db/netreport'
 STATE_FILE = os.path.join(STATE_DIR, 'state.json')
 DEVICES_FILE = os.path.join(STATE_DIR, 'devices.json')
@@ -104,7 +107,7 @@ ALL_SECTIONS = ['summary', 'internet', 'connection', 'vpn', 'dns', 'web', 'secur
 
 UNBOUND_DB = '/var/unbound/data/unbound.duckdb'
 # os-postfix logs through syslog-ng's local filter "postfix", which OPNsense writes like every local filter
-# (the plan's phase 0, 2026-11-16)
+# (seen in the lab, 2026-11-16)
 POSTFIX_LOGS = '/var/log/postfix/postfix_*.log'
 # a WireGuard peer is online for 300 s after its last handshake: OPNsense's own rule (VPN: WireGuard: Status)
 WG_ONLINE = 300
@@ -117,6 +120,7 @@ EVE_LOGS = '/var/log/suricata/eve.json*'
 # os-xgs-npu's scripts: where they are, the appliance's coprocessor forwards connections, which NetFlow never
 # sees (usage_source())
 XGS_SCRIPTS = '/usr/local/opnsense/scripts/xgs'
+LOGS = '/var/log'                # OPNsense's daily logs: <name>/<name>_<day>.log (day_logs())
 
 # ---------------------------------------------------------------- texts
 
@@ -125,9 +129,27 @@ RTL = ('ar', 'fa', 'he', 'ur')
 _catalogs = {}
 
 
+def config_root(path=CONFIG):
+    """config.xml's root element. OPNsense saves the file in place: Config::save() empties it, builds the new text
+    and only then writes it, so a read that meets a save finds nothing in it, or a text without its end. It is
+    looked at again until it is whole, SAVE_WAIT seconds at most; one that stays broken is an error, as it is to
+    ET.parse(), and one that is not there is one at once. It is read in one piece: a save between two would
+    spoil what began whole. OPNsense's lock is not waited for: a page's action holds it over a whole file."""
+    give_up = time.monotonic() + SAVE_WAIT
+    while True:
+        try:
+            with open(path, 'rb') as handle:
+                text = handle.read()
+            return ET.fromstring(text)
+        except ET.ParseError:
+            if time.monotonic() >= give_up:
+                raise
+        time.sleep(SAVE_LOOK)
+
+
 def system_language():
     try:
-        return ET.parse(CONFIG).getroot().findtext('./system/language') or 'en_US'
+        return config_root(CONFIG).findtext('./system/language') or 'en_US'
     except Exception:
         return 'en_US'
 
@@ -251,7 +273,7 @@ class Settings:
 
     def __init__(self, root=None):
         global ANON
-        self.root = ET.parse(CONFIG).getroot() if root is None else root
+        self.root = config_root(CONFIG) if root is None else root
         node = self.root.find('./OPNsense/NetReport')
         self.general = dict(self.DEFAULTS)
         self.schedules = {}
@@ -654,28 +676,36 @@ def gateway_status():
     return rows
 
 
-def system_logs(start):
-    """system log files that may hold lines newer than start"""
+def day_logs(name, start):
+    """the files of one of OPNsense's daily logs that may hold lines newer than start"""
     since = datetime.datetime.fromtimestamp(start).date() - datetime.timedelta(days=1)
-    for path in sorted(glob.glob('/var/log/system/system_*.log')):
+    for path in sorted(glob.glob(os.path.join(LOGS, name, f'{name}_*.log'))):
         m = re.search(r'_(\d{8})\.log$', path)
         if m and datetime.datetime.strptime(m.group(1), '%Y%m%d').date() < since:
             continue
         yield path
 
 
+# a gateway's change of state as OPNsense's gateway watcher (scripts/routes/gateway_watcher.php) logs it, under the
+# program dpinger: "ALERT: WAN_GW (Addr: 192.0.2.1 Alarm: none -> down RTT: 0.0 ms RTTd: 0.0 ms Loss: 100.0 %)", or
+# MONITOR in place of ALERT where OPNsense does nothing about the change
+GATEWAY_CHANGE = re.compile(r' (?:ALERT|MONITOR): (\S+) \(Addr: \S* Alarm: \S+ -> (\S+) ')
+
+
 def gateway_events(start, end):
+    """{gateway: how often it went down in the period}: its changes of state into down, from OPNsense's own log of its
+    gateways. One that is slow or loses packets is not down, nor is one marked as down by hand (force_down)"""
     s, e = start.timestamp(), end.timestamp()
     events = Counter()
-    for path in system_logs(s):
-        for line in open(path, errors='ignore'):
-            if 'dpinger' not in line or 'alarm' not in line.lower():
-                continue
-            ts = line_time(line)
-            if ts is None or not s <= ts < e:
-                continue
-            gw = re.search(r'GATEWAY ALARM: (\S+)', line)
-            events[gw.group(1) if gw else '?'] += 1
+    for path in day_logs('gateways', s):
+        with open(path, errors='ignore') as fh:
+            for line in fh:
+                gw = GATEWAY_CHANGE.search(line)
+                if not gw or gw.group(2) != 'down':
+                    continue
+                ts = line_time(line)
+                if ts is not None and s <= ts < e:
+                    events[gw.group(1)] += 1
     return events
 
 
@@ -857,13 +887,16 @@ def scan_devices(settings, vendors=True):
     return active, found
 
 
-def update_devices(settings):
+def update_devices(settings, record=True):
     """merge the devices seen now into the device database; returns (database, new macs, active).
 
     New and active are the local interface's: the new-device alert is about it. The other interfaces
     a schedule's report is for (Settings.report_interfaces()) are scanned too, so that its report
     knows their devices; an entry keeps the interface it was last seen on ("if"). The first scan of
-    such an interface records what is there as "baseline", which a report does not list as new."""
+    an interface records what is there as "baseline", which a report does not list as new.
+
+    With record False nothing is kept: a report shows what is there now, and leaves a device seen for
+    the first time to the scheduler's own scan, which alerts it."""
     db = load_json(DEVICES_FILE, None)
     # the first scan only records what is there, it does not report every device as new
     baseline = db is None
@@ -883,9 +916,9 @@ def update_devices(settings):
             entry = db.get(mac)
             if entry is None:
                 entry = db[mac] = {'first_seen': now}
-                if first:
+                if first or baseline:
                     entry['baseline'] = 1
-                elif ifname == lan and not baseline:
+                elif ifname == lan:
                     new.append(mac)
             entry['ip'] = ip
             entry['last_seen'] = now
@@ -893,7 +926,8 @@ def update_devices(settings):
             entry['name'] = names.get(ip) or entry.get('name', '')
             if vendors.get(mac):
                 entry['vendor'] = vendors[mac]
-    save_json(DEVICES_FILE, db)
+    if record:
+        save_json(DEVICES_FILE, db)
     return db, new, active
 
 
@@ -1500,17 +1534,25 @@ def audit_events(start, end, only=None):
 
 
 def last_backup():
-    """time of the last remote configuration backup found in the system log"""
-    newest = None
-    for path in sorted(glob.glob('/var/log/system/system_*.log'), reverse=True):
-        for line in open(path, errors='ignore'):
-            if 'backup configuration as' in line:
-                ts = line_time(line)
-                if ts and (newest is None or ts > newest):
-                    newest = ts
+    """time of the last remote configuration backup found in the system log. OPNsense's Google Drive backup says
+    "backup configuration as <file>" before it uploads, and "unable to upload <file> ..." after an upload that failed:
+    that one is no backup"""
+    failed = set()
+    for path in sorted(glob.glob(os.path.join(LOGS, 'system', 'system_*.log')), reverse=True):
+        found = {}
+        with open(path, errors='ignore') as fh:
+            for line in fh:
+                if 'backup configuration as' not in line and 'unable to upload' not in line:
+                    continue
+                said = re.search(r'(backup configuration as|unable to upload) (\S+)', line)
+                if said and said.group(1) == 'unable to upload':
+                    failed.add(said.group(2))
+                elif said and line_time(line):
+                    found[said.group(2)] = line_time(line)
+        newest = max((ts for name, ts in found.items() if name not in failed), default=None)
         if newest:
-            break
-    return newest
+            return newest
+    return None
 
 
 def ago(seconds, t):
@@ -1898,8 +1940,8 @@ def build_report(settings, sched, start, end):
             body += f'<p class="muted">{esc(t["apps_no_ids"])}</p>'
         parts['apps'] = body
 
-    # devices
-    db, _, active = update_devices(settings)
+    # devices: kept from here only while the plugin is off, when no scheduler scans
+    db, _, active = update_devices(settings, record=settings.get('enabled') != '1')
     # the device database also holds the devices of the interfaces other schedules cover: each report
     # takes its own interface's ("if"; an entry from before 1.2.0 has none and is the Local network's)
     lan = settings.get('lan_interface') or 'lan'
@@ -2291,7 +2333,10 @@ def send_mail(ms, rcpt, subject, page, text, attachment=None, before_send=None, 
     """attachment: (file name, MIME type, bytes) or None. before_send() runs as the message is about to go, after_send() once the server took it (the alert
     layer moves and stops its time limit there). The QUIT then has QUIT_TIMEOUT in all - not smtplib's
     quit(), which reads a reply's continuation lines for as long as a server sends them - and whatever
-    it gets, the mail was sent."""
+    it gets, the mail was sent.
+
+    Returns {recipient: the server's words} of those it refused while it took the mail for others, None where it took
+    it for all; where it takes it for none, smtplib raises."""
     msg = MIMEMultipart('mixed')
     msg['Subject'] = Header(subject, 'utf-8')
     msg['From'] = formataddr((str(Header('OPNsense', 'utf-8')), ms['sender']))
@@ -2321,7 +2366,7 @@ def send_mail(ms, rcpt, subject, page, text, attachment=None, before_send=None, 
             server.login(ms['user'], ms['password'])
         if before_send:
             before_send()
-        server.sendmail(ms['sender'], rcpt, msg.as_string())
+        refused = server.sendmail(ms['sender'], rcpt, msg.as_string()) or {}
         if after_send:
             after_send()
     except BaseException:
@@ -2341,6 +2386,14 @@ def send_mail(ms, rcpt, subject, page, text, attachment=None, before_send=None, 
         pass
     finally:
         server.close()
+    return {who: ' '.join([str(code)] + said.decode('utf-8', 'replace').split())[:200]
+            for who, (code, said) in refused.items()} or None
+
+
+def sent_to(rcpt, refused):
+    """the recipients as the history and the page name them: beside one the mail server refused (send_mail()), its words"""
+    refused = refused or {}
+    return ', '.join(f'{who} (refused: {refused[who]})' if who in refused else who for who in rcpt)
 
 
 # ---------------------------------------------------------------- history and archive
@@ -2352,18 +2405,37 @@ def add_history(entry):
     save_json(HISTORY_FILE, entries[:HISTORY_MAX])
 
 
+def prune_archive(keep):
+    """remove the copies of sent reports older than keep days; with 0, every one"""
+    cutoff = time.time() - keep * 86400
+    for path in glob.glob(os.path.join(ARCHIVE_DIR, '*.html')):
+        try:
+            if keep <= 0 or os.path.getmtime(path) < cutoff:
+                os.unlink(path)
+        except OSError:
+            pass
+
+
 def archive(settings, uuid, page):
+    """keep a copy of a report that was sent; its name, or '' where none is kept. The mail has gone by then: a copy that
+    cannot be written (a full disk) is logged, and does not make the report a failed one"""
     keep = settings.num('keep_days')
     if keep <= 0:
         return ''
-    os.makedirs(ARCHIVE_DIR, exist_ok=True)
     name = f'{datetime.datetime.now():%Y%m%d-%H%M%S}-{(uuid or "x")[:8]}.html'
-    with open(os.path.join(ARCHIVE_DIR, name), 'w', encoding='utf-8') as fh:
-        fh.write(page)
-    cutoff = time.time() - keep * 86400
-    for path in glob.glob(os.path.join(ARCHIVE_DIR, '*.html')):
-        if os.path.getmtime(path) < cutoff:
+    path = os.path.join(ARCHIVE_DIR, name)
+    try:
+        os.makedirs(ARCHIVE_DIR, exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(page)
+    except OSError as exc:
+        log(f'the copy of the report could not be kept: {exc}')
+        name = ''
+        try:
             os.unlink(path)
+        except OSError:
+            pass
+    prune_archive(keep)
     return name
 
 
@@ -2383,7 +2455,7 @@ def deliver(settings, sched, forced=False):
         ms = mail_settings(settings)
         rcpt = recipients_for(settings, sched, ms)
         entry['recipients'] = ', '.join(rcpt)
-        send_mail(ms, rcpt, subject, page, text, attachment_of(sched, page, subject, now))
+        entry['recipients'] = sent_to(rcpt, send_mail(ms, rcpt, subject, page, text, attachment_of(sched, page, subject, now)))
         entry['archive'] = archive(settings, sched.get('uuid'), page)
         entry.update(status='sent', detail='')
         add_history(entry)
@@ -2463,24 +2535,32 @@ def not_encrypted(out):
     return ''
 
 
+PHP_TMP = '/var/lib/php/tmp'     # where OPNsense's PHP keeps its temporary files
+ENCRYPT_LIMIT = 120             # seconds an encryption may take
+
+
 def encrypted_config(password):
     """config.xml encrypted as OPNsense's own backup page does it (OPNsense\\Backup\\Local::encrypt,
     backup.php), so that System: Configuration: Backups restores it with the password; the password
     goes to the helper on its stdin, never on a command line. What comes back is looked at each time - every
     password and key of the firewall is in that file: NotEncrypted where not_encrypted() finds it is not
-    encrypted, NoFile where nothing came back"""
+    encrypted, NoFile where nothing came back.
+
+    OPNsense's encrypt writes the password and config.xml beside its output (php-encrypt-*) and takes them away
+    only when it returns. They go into a folder of this run's own (backup.php), which is removed whole however the run
+    ends: one cut short leaves neither behind, and takes nothing from another backup under way - the page's download, a
+    remote backup - whose files have the same names"""
     try:
-        done = subprocess.run(['/usr/local/bin/php', BACKUP_PHP], input=password.encode('utf-8'),
-                              capture_output=True, timeout=120)
-    except subprocess.TimeoutExpired:
-        # OPNsense's encrypt writes the password and config.xml beside its output (php-encrypt-*) and
-        # takes them away only when it returns
-        for left in glob.glob('/var/lib/php/tmp/php-encrypt-*') + glob.glob('/tmp/php-encrypt-*'):
-            try:
-                os.unlink(left)
-            except OSError:
-                pass
-        raise NoFile('the encryption did not finish in 120 s')
+        folder = tempfile.mkdtemp(prefix='netreport-backup-', dir=PHP_TMP if os.path.isdir(PHP_TMP) else None)
+    except OSError as exc:
+        raise NoFile(f'no folder for the encryption: {exc}') from exc
+    try:
+        done = subprocess.run(['/usr/local/bin/php', BACKUP_PHP, folder], input=password.encode('utf-8'),
+                              capture_output=True, timeout=ENCRYPT_LIMIT)
+    except subprocess.TimeoutExpired as exc:
+        raise NoFile(f'the encryption did not finish in {ENCRYPT_LIMIT} s') from exc
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
     out = done.stdout.decode('utf-8', 'replace')
     if done.returncode != 0 or not out.strip():
         raise NoFile(done.stderr.decode('utf-8', 'replace').strip() or 'the configuration could not be encrypted', done)
@@ -2527,8 +2607,8 @@ def send_backup(settings, now=None):
         page = (f'<html dir="{t["dir"]}" lang="{t["lang"]}"><body style="font-family:Tahoma,Arial,sans-serif">'
                 f'<p>{esc(body)}</p></body></html>')
         name = f'config-{settings.hostname()}-{now:%Y%m%d%H%M%S}.xml'
-        send_mail(ms, rcpt, subject, page, body,
-                  (name, 'application/xml', (sealed or encrypted_config(password)).encode('utf-8')))
+        entry['recipients'] = sent_to(rcpt, send_mail(
+            ms, rcpt, subject, page, body, (name, 'application/xml', (sealed or encrypted_config(password)).encode('utf-8'))))
         b.update(last_sent=time.time(), status='sent', detail='')
         entry.update(status='sent', detail='')
         log(f'configuration backup sent to {entry["recipients"]}')
@@ -2644,6 +2724,9 @@ def scheduler():
         if uuid not in settings.schedules:
             del last_sent[uuid]
     save_json(STATE_FILE, state)
+    if settings.get('keep_days') == '0':
+        # none is kept: the copies of before go here, as archive() does nothing then
+        prune_archive(0)
 
     try:
         if backup_due(settings, now):
@@ -2703,14 +2786,19 @@ def main():
             body = t['test_body'].format(to=', '.join(rcpt))
             page = (f'<html dir="{t["dir"]}" lang="{t["lang"]}"><body style="font-family:Tahoma,Arial,sans-serif">'
                     f'<p>✅ {esc(body)}</p></body></html>')
-            send_mail(ms, rcpt, t['test_subject'], page, body)
-            print(json.dumps({'status': 'sent', 'detail': ', '.join(rcpt)}, ensure_ascii=False))
+            refused = send_mail(ms, rcpt, t['test_subject'], page, body)
+            print(json.dumps({'status': 'sent', 'detail': sent_to(rcpt, refused)}, ensure_ascii=False))
         except Exception as exc:
             print(json.dumps({'status': 'failed', 'detail': str(exc)}, ensure_ascii=False))
     elif cmd == 'history':
         # an older line may hold a lone surrogate: printed as UTF-8 it raises, and as an escape PHP's
         # json_decode() refuses the whole list - the page would show no history at all
-        print(json.dumps(no_surrogates(load_json(HISTORY_FILE, [])), ensure_ascii=True))
+        entries = no_surrogates(load_json(HISTORY_FILE, []))
+        for entry in entries:
+            # a copy no longer kept is not offered
+            if isinstance(entry, dict) and not os.path.isfile(os.path.join(ARCHIVE_DIR, str(entry.get('archive') or ''))):
+                entry['archive'] = ''
+        print(json.dumps(entries, ensure_ascii=True))
     elif cmd == 'view':
         if re.match(r'^[0-9A-Za-z_-]+\.html$', arg) and os.path.exists(os.path.join(ARCHIVE_DIR, arg)):
             print(open(os.path.join(ARCHIVE_DIR, arg), encoding='utf-8').read())

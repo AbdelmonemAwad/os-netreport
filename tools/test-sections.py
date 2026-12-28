@@ -9,8 +9,9 @@
 # licence text, as the licence's first condition requires. Removing, shortening or rewording these
 # lines, or presenting such a work without them, infringes the author's copyright.
 #
-"""The report's VPN, web activity, applications and mail sections (netreport.py), and the tunnel watch's
-log they read (alerts.py): each reader on recorded-format input, with no firewall behind it.
+"""The report's VPN, web activity, applications and mail sections (netreport.py), the tunnel watch's
+log they read (alerts.py), and what the report reads in OPNsense's logs of its gateways and of its remote
+backups: each reader on recorded-format input, with no firewall behind it.
 
     python3 tools/test-sections.py      prints one line a check, and exits 1 on any failure
 """
@@ -334,6 +335,63 @@ bad = settings('<ntopng_url>%s</ntopng_url><ntopng_token>wrong</ntopng_token>' %
 rows, why = nr.ntopng_apps(bad, 5)
 check('ntopng_apps: a token refused is said, not shown as no applications', (rows, 'Unauthorized' in (why or '') or '401' in (why or '')), ([], True))
 server.shutdown()
+
+# ---------------------------------------------------------------- gateway_events, last_backup: OPNsense's logs
+
+nr.LOGS = os.path.join(TOP, 'log')
+DAY = datetime.datetime(2026, 11, 18)
+
+
+def moment(hours):
+    return DAY + datetime.timedelta(hours=hours)
+
+
+def log_file(name, day, lines):
+    """one day's file of the log named, as OPNsense's syslog-ng writes it: (hours after DAY's midnight, program, message)"""
+    os.makedirs(os.path.join(nr.LOGS, name), exist_ok=True)
+    with open(os.path.join(nr.LOGS, name, '%s_%s.log' % (name, day)), 'w', encoding='utf-8') as fh:
+        for n, (hours, program, message) in enumerate(lines):
+            fh.write('<165>1 %s fw.example.com %s 4242 - [meta sequenceId="%d"] %s\n'
+                     % (moment(hours).astimezone().isoformat(), program, n + 1, message))
+
+
+def change(gateway, states, said='ALERT', address='192.0.2.1'):
+    """a change of state as the gateway watcher says it (OPNsense 26.7.11, scripts/routes/gateway_watcher.php)"""
+    return '%s: %s (Addr: %s Alarm: %s RTT: 1.9 ms RTTd: 0.3 ms Loss: 12.0 %%)' % (said, gateway, address, states)
+
+
+check('gateway_events: no log is no outage', dict(nr.gateway_events(moment(0), moment(24))), {})
+log_file('gateways', '20261118', [
+    (-1, 'dpinger', change('WAN_GW', 'none -> down')),                  # before the period
+    (0.1, 'dpinger', change('WAN_GW', 'down -> none')),                 # the watcher started again: it takes a gateway for down
+    (1, 'dpinger', change('WAN_GW', 'none -> loss', 'MONITOR')),
+    (1.1, 'dpinger', change('WAN_GW', 'loss -> down')),
+    (1.1, 'dpinger', 'WAN_GW 192.0.2.1: sendto error: 65'),
+    (1.2, 'configd.py', 'message 0 [] returned: reconfiguring routing due to gateway alarm (WAN_GW)'),
+    (1.5, 'dpinger', change('WAN_GW', 'down -> none')),
+    (2, 'dpinger', change('WAN_GW', 'none -> delay', 'MONITOR')),
+    (2.1, 'dpinger', change('WAN_GW', 'delay -> none', 'MONITOR')),
+    (3, 'dpinger', change('WAN_GW', 'none -> force_down')),
+    (3.5, 'dpinger', change('WAN_GW', 'force_down -> none')),
+    (4, 'dpinger', change('WAN_GW', 'none -> down')),
+    (4, 'dpinger', change('WAN6_GW', 'none -> down', 'MONITOR', '2001:db8::1')),
+    (5, 'dpinger', change('WAN_GW', 'down -> none')),
+    (24, 'dpinger', change('WAN_GW', 'none -> down'))])                 # after it
+log_file('gateways', '20261110', [(6, 'dpinger', change('WAN_GW', 'none -> down'))])      # an old day's file is not read
+check('gateway_events: each time a gateway went down in the period, however it went; not slow, losing packets, back, '
+      'or marked as down', dict(nr.gateway_events(moment(0), moment(24))), {'WAN_GW': 2, 'WAN6_GW': 1})
+
+check('last_backup: no log is no backup', nr.last_backup(), None)
+log_file('system', '20261116', [(-46, 'php', 'backup configuration as config-1795000000.xml')])
+log_file('system', '20261117', [(-23, 'php', 'backup configuration as config-1795000001.xml'),
+                                (-22, 'php', 'backup configuration as config-1795000002.xml'),
+                                (-21, 'php', 'unable to upload config-1795000002.xml to Google Drive (Exception: quota exceeded')])
+log_file('system', '20261118', [(1, 'php', 'backup configuration as config-1795000003.xml'),
+                                (1, 'php', 'unable to upload config-1795000003.xml to Google Drive (Exception: quota exceeded'),
+                                (2, 'php', 'backup configuration as')])
+check('last_backup: the last that was uploaded, not one whose upload failed', nr.last_backup(), moment(-23).timestamp())
+log_file('system', '20261119', [(25, 'php', 'backup configuration as config-1795000004.xml')])
+check('last_backup: ... and the next one that is', nr.last_backup(), moment(25).timestamp())
 
 # ---------------------------------------------------------------- web_devices
 

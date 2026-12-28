@@ -10,10 +10,13 @@
 # lines, or presenting such a work without them, infringes the author's copyright.
 #
 """The report as a file (HTML, PDF, CSV) and in the mail, a schedule's filters (one interface, one
-device) and the audit section (netreport.py): on recorded-format input, with no firewall behind it.
+device), the audit section, the devices a report shows and records, the gateways' outages in it, the copies
+kept of what was sent and a recipient the mail server refuses (netreport.py): on recorded-format input, with
+no firewall behind it.
 
     python3 tools/test-export.py        prints one line a check, and exits 1 on any failure
 """
+import contextlib
 import csv
 import datetime
 import email
@@ -47,6 +50,7 @@ for missing in ('fcntl', 'syslog'):
         stub.LOCK_EX = stub.LOCK_NB = stub.LOG_USER = stub.LOG_NOTICE = 0
         stub.flock = stub.openlog = stub.syslog = lambda *args, **kwargs: None
         sys.modules[missing] = stub
+os.environ['SELFCHECK_RECORD'] = ''     # nothing switched off by the self-check, wherever this runs
 
 sys.path.insert(0, SCRIPTS)
 import netreport as nr  # noqa: E402
@@ -56,6 +60,11 @@ nr.CONFIG = os.path.join(TOP, 'config.xml')
 nr.STATE_DIR = os.path.join(TOP, 'db')
 nr.DEVICES_FILE = os.path.join(nr.STATE_DIR, 'devices.json')
 nr.INFECTED_FILE = os.path.join(nr.STATE_DIR, 'infected.json')
+nr.STATE_FILE = os.path.join(nr.STATE_DIR, 'state.json')
+nr.HISTORY_FILE = os.path.join(nr.STATE_DIR, 'history.json')
+nr.LOCK_FILE = os.path.join(nr.STATE_DIR, 'lock')
+nr.ARCHIVE_DIR = os.path.join(nr.STATE_DIR, 'archive')
+nr.LOGS = os.path.join(TOP, 'log')
 os.makedirs(nr.STATE_DIR)
 nr.AUDIT_LOGS = os.path.join(TOP, 'audit', 'audit_*.log')
 os.makedirs(os.path.join(TOP, 'audit'))
@@ -125,12 +134,20 @@ db, new, active = nr.update_devices(s)
 check('first scan: nothing new (baseline)', new, [])
 check('first scan: the guest device kept as baseline', (db['02:00:00:00:02:01']['if'], db['02:00:00:00:02:01'].get('baseline')), ('opt2', 1))
 check('first scan: active is the LAN only', active, {'02:00:00:00:01:01': '192.168.1.20'})
+check('first scan: the LAN\'s devices are baseline too, not a report\'s new devices', db['02:00:00:00:01:01'].get('baseline'), 1)
 SCANS['igc1']['02:00:00:00:01:02'] = '192.168.1.21'
 SCANS['igc2']['02:00:00:00:02:02'] = '10.0.0.31'
 db, new, active = nr.update_devices(s)
 check('second scan: a new LAN device is new', new, ['02:00:00:00:01:02'])
 check('second scan: a new guest device is recorded, not alerted', ('02:00:00:00:02:02' in db, db['02:00:00:00:02:02'].get('baseline')), (True, None))
 check('vendor of the LAN scan', db['02:00:00:00:01:01'].get('vendor'), 'Acme')
+SCANS['igc1']['02:00:00:00:01:03'] = '192.168.1.22'
+db, new, active = nr.update_devices(s, record=False)
+check('a scan that records nothing: the device is shown', (new, active.get('02:00:00:00:01:03'), db['02:00:00:00:01:03']['ip']),
+      (['02:00:00:00:01:03'], '192.168.1.22', '192.168.1.22'))
+check('... and is still new to the scan after it', nr.update_devices(s)[1], ['02:00:00:00:01:03'])
+check('... once', nr.update_devices(s)[1], [])
+REAL_UPDATE = nr.update_devices
 
 # ---------------------------------------------------------------- the audit log
 
@@ -228,7 +245,7 @@ def record(name, value):
 nr.vnstat_volume = lambda dev, s, e: {'rx': 0, 'tx': 0, 'ok': False}
 nr.vnstat_month = lambda dev: (0, 0)
 nr.gateway_status = lambda: []
-nr.gateway_events = lambda s, e: {}
+REAL_EVENTS, nr.gateway_events = nr.gateway_events, lambda s, e: {}
 nr.dns_stats = record('dns', {'total': 10, 'blocked': 1, 'top_blocked': [], 'top_clients': [['192.168.1.20', 4]], 'ok': True})
 nr.web_activity = record('web', {'ok': False, 'slow': False, 'devices': []})
 nr.suricata_alerts = record('ids', {'total': 0, 'severe': 0, 'inbound': 0, 'inbound_severe': 0, 'out_total': 0,
@@ -244,7 +261,7 @@ nr.system_info = lambda st, t: {'version': '26.7', 'uptime': '1 h', 'load': '0',
 with open(nr.INFECTED_FILE, 'w') as fh:
     json.dump({'10.0.0.30': {'list': 'c2', 'count': 3, 'first': 1, 'last': 2},
                '10.0.0.31': {'list': 'c2', 'count': 1, 'first': 1, 'last': 2}}, fh)
-nr.update_devices = lambda st: ({'02:00:00:00:01:01': {'ip': '192.168.1.20', 'first_seen': 0, 'if': 'lan'},
+nr.update_devices = lambda st, record=True: ({'02:00:00:00:01:01': {'ip': '192.168.1.20', 'first_seen': 0, 'if': 'lan'},
                                  '02:00:00:00:01:02': {'ip': '192.168.1.21', 'first_seen': start.timestamp() + 60},
                                  '02:00:00:00:02:01': {'ip': '10.0.0.30', 'first_seen': start.timestamp() + 60, 'if': 'opt2'},
                                  '02:00:00:00:02:02': {'ip': '10.0.0.31', 'first_seen': start.timestamp() + 60, 'if': 'opt2'},
@@ -273,6 +290,39 @@ check('filter: an interface on DHCP is said, and the Local network shown',
 check('filter: the new devices of the Local network then (not the guests\')',
       [x for x in nr.build_report(s, cafe, start, end)[3] if 'new' in x[1].lower()],
       [('warn', nr.texts('en_US')['i_new_dev'].format(n=1))])
+
+# ---------------------------------------------------------------- the devices a report records
+
+nr.scan_devices = lambda st, vendors=True: (dict(SCANS[st.lan()[0]]), {})
+stand_in, nr.update_devices = nr.update_devices, REAL_UPDATE
+PLAIN = dict(SCHED, filter_interface='', filter_device='', sections='summary,devices')
+for enabled, joined, wanted_new in (('1', '02:00:00:00:01:04', ['02:00:00:00:01:04']), ('0', '02:00:00:00:01:05', [])):
+    with open(nr.CONFIG, 'w') as fh:
+        fh.write((CONFIG % '').replace('<general>', '<general><enabled>%s</enabled>' % enabled))
+    SCANS['igc1'][joined] = '192.168.1.%d' % (30 + int(enabled))
+    nr.build_report(nr.Settings(), PLAIN, start, end)
+    check('a report on a firewall where the plugin is %s: a device it sees first is %s' % (
+        ('on', 'left to the scan that alerts it') if enabled == '1' else ('off', 'recorded, as nothing else scans')),
+          nr.update_devices(nr.Settings())[1], wanted_new)
+s = settings()
+nr.update_devices = stand_in
+
+# ---------------------------------------------------------------- the gateways' outages, from OPNsense's log to the page
+
+os.makedirs(os.path.join(nr.LOGS, 'gateways'))
+with open(os.path.join(nr.LOGS, 'gateways', 'gateways_20261118.log'), 'w', encoding='utf-8') as fh:
+    for hour, states in ((6, 'none -> down'), (7, 'down -> none'), (8, 'none -> down'), (9, 'down -> none'), (10, 'none -> loss'),
+                         (11, 'loss -> down'), (12, 'down -> none')):
+        fh.write(aline(hour, 0, 'dpinger', 'ALERT: WAN_GW (Addr: 192.0.2.1 Alarm: %s RTT: 1.9 ms RTTd: 0.3 ms Loss: 0.0 %%)' % states, 165))
+gateways = {'WAN_GW': '1.9 ms', 'LTE_GW': '30.1 ms', 'LINKLOCAL_GW': '~'}
+nr.gateway_status = lambda: [{'name': n, 'status': 'none', 'delay': d, 'loss': '0.0 %'} for n, d in gateways.items()]
+nr.gateway_events = REAL_EVENTS
+_, page4, _, issues4 = nr.build_report(s, dict(PLAIN, sections='summary,connection'), start, end)
+row = '<td>%s</td><td><span class="ok">%s</span></td><td><span class="ltr">%s</span></td><td><span class="ltr">0.0 %%</span></td><td>%d</td>'
+check('the gateways\' outages in the period, each gateway\'s in its row',
+      [row % (n, nr.texts('en_US')['online'], gateways[n], count) in page4 for n, count in (('WAN_GW', 2), ('LTE_GW', 0))], [True, True])
+check('... and together where attention is needed', ('warn', nr.texts('en_US')['i_outages'].format(n=2)) in issues4, True)
+nr.gateway_status, nr.gateway_events = (lambda: []), (lambda s, e: {})
 
 # ---------------------------------------------------------------- the page as blocks, CSV, PDF
 
@@ -342,7 +392,9 @@ class FakeSMTP:
         pass
 
     def sendmail(self, sender, rcpt, message):
+        # as smtplib's: what the server said of each recipient it refused, while it took the mail for others
         SENT.append(message)
+        return {who: (550, b'5.1.1 <%s>:\nno such user' % who.encode()) for who in rcpt if who.startswith('gone@')}
 
     def close(self):
         pass
@@ -358,6 +410,77 @@ check('mail: the file\'s type, name and bytes',
       ('application/pdf', 'network-report-2026-11-18.pdf', b'%PDF-1.4 x'))
 nr.send_mail(ms, ['a@example.com'], 'Subject', page2, 'text')
 check('mail: without a file', [p.get_filename() for p in email.message_from_string(SENT[-1]).walk() if p.get_filename()], [])
+
+# ---------------------------------------------------------------- a recipient refused, the history, the copies kept
+
+BOTH = 'a@example.com, gone@example.com (refused: 550 5.1.1 <gone@example.com>: no such user)'
+nr.mail_settings = lambda st: ms
+nr.recipients_for = lambda st, schedule, m: ['a@example.com', 'gone@example.com']
+
+
+def said(*argv):
+    """what a command of netreport.py prints"""
+    out, saved = io.StringIO(), sys.argv
+    sys.argv = ['netreport.py'] + list(argv)
+    try:
+        with contextlib.redirect_stdout(out):
+            nr.main()
+    finally:
+        sys.argv = saved
+    return json.loads(out.getvalue())
+
+
+def kept():
+    return sorted(os.listdir(nr.ARCHIVE_DIR)) if os.path.isdir(nr.ARCHIVE_DIR) else []
+
+
+def keep_days(days, schedules='<schedule uuid="u1"><enabled>0</enabled><description>Daily</description></schedule>'):
+    with open(nr.CONFIG, 'w') as fh:
+        fh.write((CONFIG % schedules).replace('<general>', '<general><enabled>1</enabled><keep_days>%d</keep_days>' % days))
+    return nr.Settings()
+
+
+check('refused: none refused is none', nr.send_mail(ms, ['a@example.com'], 'S', page2, 'text'), None)
+check('refused: the server\'s words, on one line', nr.send_mail(ms, ['a@example.com', 'gone@example.com'], 'S', page2, 'text'),
+      {'gone@example.com': '550 5.1.1 <gone@example.com>: no such user'})
+check('refused: a test message says it', said('testmail'), {'status': 'sent', 'detail': BOTH})
+s = keep_days(5)
+check('refused: a report says it, on the page', nr.deliver(s, PLAIN, forced=True), {'status': 'sent', 'detail': BOTH})
+check('refused: ... in the history', [(x['status'], x['recipients']) for x in said('history')], [('sent', BOTH)])
+check('refused: ... and in the log', any('" to ' + BOTH in x for x in LOGGED), True)
+nr.encrypted_config = lambda password: 'encrypted'
+backup = {'backup_password': 'x', 'title': 'fw'}
+check('refused: a configuration backup says it', nr.send_backup(type('S', (), {'get': staticmethod(lambda k, d=None: backup.get(k, d)),
+                                                                             'hostname': staticmethod(lambda: 'fw')})),
+      {'status': 'sent', 'detail': BOTH})
+check('refused: ... in the history', said('history')[0]['recipients'], BOTH)
+
+check('copies: the report sent is kept, and the history leads to it', [x['archive'] for x in said('history')], ['', kept()[0]])
+old = os.path.join(nr.ARCHIVE_DIR, '20261101-080000-u1.html')
+with open(old, 'w', encoding='utf-8') as fh:
+    fh.write('x')
+os.utime(old, (nr.time.time() - 6 * 86400,) * 2)
+nr.archive(s, 'u1', page2)
+check('copies: older than the days set: gone, the others stay', (os.path.exists(old), len(kept()) >= 1), (False, True))
+os.unlink(os.path.join(nr.ARCHIVE_DIR, said('history')[1]['archive']))
+check('copies: one that is gone is not offered by the history', [x['archive'] for x in said('history')], ['', ''])
+nr.archive(s, 'u1', page2)
+nr.run = lambda *a, **k: ''
+sys.modules['alerts'] = types.SimpleNamespace(run_collectors=lambda *a: None, State=dict)
+nr.count_usage_once = lambda st: None
+nr.scheduler()
+check('copies: kept while there are days to keep them', len(kept()) > 0, True)
+keep_days(0)
+nr.scheduler()
+check('copies: with 0 days the ones of before go too, though no report is sent', kept(), [])
+s = keep_days(5)
+os.rmdir(nr.ARCHIVE_DIR)
+with open(nr.ARCHIVE_DIR, 'w') as fh:           # no folder can be made there: as a disk that is full, no copy is written
+    fh.write('x')
+del LOGGED[:]
+check('copies: one that cannot be written does not make a report that was sent a failed one',
+      (nr.deliver(s, PLAIN, forced=True)['status'], said('history')[0]['status'], said('history')[0]['archive']), ('sent', 'sent', ''))
+check('copies: ... and the log says so', any('could not be kept' in x for x in LOGGED), True)
 
 print('%d checks, %d failed' % (checks, failures))
 sys.exit(1 if failures else 0)

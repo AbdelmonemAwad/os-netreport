@@ -87,6 +87,10 @@ Taken from os-xgs-npu, when it is installed (neither existing is normal):
 Taken from os-quota, when it is installed: /var/db/os-quota/alerts/*.json - a quota near its limit,
 and over it - in the same form as os-xgs-npu's alert files and taken the same way, under the same
 setting ("Alerts from other XGS plugins").
+
+Taken from os-useridentity, when it is installed: /var/db/os-useridentity/alerts/*.json - a domain
+controller gone silent, the directory not answering, an address two users share - in the same form,
+taken the same way, under the same setting.
 """
 
 import datetime
@@ -392,9 +396,9 @@ def by_mail(settings, alert, data_limit=None):
     rcpt = nr.recipients_for(settings, None, ms)
     t = nr.texts(settings.get('language'))
     data_limit = MAIL_LIMIT if data_limit is None else data_limit
-    nr.send_mail(ms, rcpt, alert['subject'], alert.get('html') or page_of(t, alert['subject'], alert['text']),
-                 alert['text'], before_send=lambda: rearm(data_limit), after_send=lambda: rearm(0))
-    return SENT, rcpt
+    refused = nr.send_mail(ms, rcpt, alert['subject'], alert.get('html') or page_of(t, alert['subject'], alert['text']),
+                           alert['text'], before_send=lambda: rearm(data_limit), after_send=lambda: rearm(0))
+    return SENT, [nr.sent_to([who], refused) for who in rcpt]
 
 
 def by_webhook(settings, alert):
@@ -1647,13 +1651,14 @@ def collect_c2(settings, state, now):
 XGS_OUTBOX = '/var/db/os-xgs-npu/alerts'
 XGS_ANOMALY = '/var/db/os-xgs-npu/anomaly/alerts.jsonl'
 QUOTA_OUTBOX = '/var/db/os-quota/alerts'       # os-quota's: a quota near its limit, and over it
+USERID_OUTBOX = '/var/db/os-useridentity/alerts'        # os-useridentity's: its domain controllers, its directory
 OUTBOX_MAX_AGE = 86400
 
 
 def outboxes():
     """(the directory, the state's key for its failing files) of each outbox, os-xgs-npu's first: read
     at the call, so a test can move them"""
-    return [(XGS_OUTBOX, 'outbox_failing'), (QUOTA_OUTBOX, 'quota_failing')]
+    return [(XGS_OUTBOX, 'outbox_failing'), (QUOTA_OUTBOX, 'quota_failing'), (USERID_OUTBOX, 'useridentity_failing')]
 
 
 def time_of(value, default):
@@ -1747,14 +1752,15 @@ def remove_same(path, info):
 
 def outbox_files(state, directory=None, key='outbox_failing'):
     """(the new files, the failing ones) of an outbox - os-xgs-npu's unless another is named - by name;
-    the failing ones are kept in the state under key, one key an outbox, as two may hold one name"""
+    the failing ones are kept in the state under key, one key an outbox, as two may hold one name. A name that
+    starts with a dot is a file still being written, renamed when it is whole (os-useridentity's end in .json too)"""
     directory = XGS_OUTBOX if directory is None else directory
     st = state.get('xgs')
     failing = st.get(key) if isinstance(st.get(key), dict) else {}
     if not os.path.isdir(directory):
         st.pop(key, None)
         return [], []
-    names = sorted(n for n in os.listdir(directory) if n.endswith('.json'))
+    names = sorted(n for n in os.listdir(directory) if n.endswith('.json') and not n.startswith('.'))
     st[key] = failing = {n: t for n, t in failing.items() if n in names}
     return [n for n in names if n not in failing], [n for n in names if n in failing]
 
