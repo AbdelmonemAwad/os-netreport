@@ -13,8 +13,17 @@ Plugin Changelog
 
 1.0.13
 
-* The report says what Intrusion Detection does, and an Arabic report
-  keeps its figures in order
+* The report says whether Intrusion Detection blocks. It said that
+  nothing is blocked on every firewall in an IPS mode: OPNsense keeps
+  the capture mode in another setting now, and the report asked the old
+  one
+* In an Arabic report a date, a temperature and a share keep their
+  order. "2027-01-12 02:39" was drawn "02:39 12-01-2027"
+* The history says what each alert channel answered in the page's
+  language. What a server or the system said stays as it came
+* The folder of the menu entry can be read by every user after an
+  install from a page too. A web GUI that runs as another user than root
+  would not have shown the entry
 
 1.0.12
 
