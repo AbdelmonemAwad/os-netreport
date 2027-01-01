@@ -11,6 +11,11 @@ joins the local network.
 Plugin Changelog
 ================
 
+1.0.13
+
+* The report says what Intrusion Detection does, and an Arabic report
+  keeps its figures in order
+
 1.0.12
 
 * The outages of the gateways are counted from the log OPNsense writes
