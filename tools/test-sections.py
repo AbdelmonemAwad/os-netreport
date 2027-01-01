@@ -19,11 +19,13 @@ import datetime
 import importlib
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
 import time
 import types
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -96,6 +98,18 @@ def ts(text):
 
 check('hour_ranges: runs and single hours', nr.hour_ranges([23, 0, 1, 2, 5, 7, 8]), '00–02, 05, 07–08, 23')
 check('hour_ranges: nothing', nr.hour_ranges([]), '')
+
+# ---------------------------------------------------------------- texts
+
+# Behind an Arabic letter a browser, a mail program and pdf.py draw "2027-01-12 02:39" as "02:39 12-01-2027" and
+# "82°C" as "C°82": in a language written from right to left each value begins with a left-to-right mark.
+for lang, marked in (('ar_SA', True), ('fa_IR', True), ('de_DE', False), ('en_US', False)):
+    values = [m.start() for said in nr.texts(lang).values() if isinstance(said, str) for m in re.finditer('{', said)]
+    bare = [said for said in nr.texts(lang).values() if isinstance(said, str) and re.search('(?<!\u200e){', said)]
+    check('texts: %s: %s' % (lang, 'a mark before every value' if marked else 'no mark at all'),
+          (len(values) > 50, bare == [], any('\u200e' in str(said) for said in nr.texts(lang).values())), (True, marked, marked))
+check('texts: the time a report in Arabic was made', nr.texts('ar_SA')['generated'].format(time='2027-01-12 02:39')[-17:],
+      '\u200e2027-01-12 02:39')
 
 # ---------------------------------------------------------------- vpn_outages
 
@@ -410,6 +424,21 @@ if hasattr(time, 'tzset'):
     quarter = int(datetime.datetime(2026, 11, 18, 14, 10).timestamp() // 900)
     check('web_devices: 14:10 in a zone half an hour off UTC is hour 14',
           nr.web_devices([('192.0.2.10', 'a.example.', 0, 1)], [('192.0.2.10', quarter)], 5)[0]['hours'], '14')
+
+# "alert-only mode" is said where Intrusion Detection only watches: by `mode`, or by `ips` before there was one (#77)
+for name, ids, want in (
+        ('no Intrusion Detection in the configuration', None, False),
+        ('off', '<enabled>0</enabled><mode>pcap</mode>', False),
+        ('pcap only watches', '<enabled>1</enabled><mode>pcap</mode>', True),
+        ('netmap blocks', '<enabled>1</enabled><mode>netmap</mode>', False),
+        ('divert blocks', '<enabled>1</enabled><mode>divert</mode>', False),
+        ('netmap, with an ips left behind and off', '<enabled>1</enabled><ips>0</ips><mode>netmap</mode>', False),
+        ('before mode, ips off', '<enabled>1</enabled><ips>0</ips>', True),
+        ('before mode, ips on', '<enabled>1</enabled><ips>1</ips>', False),
+        ('on, and neither saved yet: the default only watches', '<enabled>1</enabled>', True)):
+    root = ET.fromstring('<opnsense><OPNsense>%s</OPNsense></opnsense>' % (
+        '' if ids is None else '<IDS><general>%s</general></IDS>' % ids))
+    check('ids_alert_only: %s' % name, nr.ids_alert_only(nr.Settings(root)), want)
 
 print('%d checks, %d failure(s)' % (checks, failures))
 sys.exit(1 if failures else 0)

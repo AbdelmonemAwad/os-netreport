@@ -163,6 +163,11 @@ def texts(lang):
         catalog = dict(load_json(os.path.join(I18N_DIR, 'en_US.json'), {}))
         if re.match(r'^[a-z]{2}_[A-Z]{2}$', lang):
             catalog.update({k: v for k, v in load_json(os.path.join(I18N_DIR, f'{lang}.json'), {}).items() if v})
+        if lang.split('_')[0] in RTL:
+            # A left-to-right mark before each value: behind an Arabic letter a browser, a mail program and pdf.py all
+            # draw "2027-01-12 02:39" as "02:39 12-01-2027", and "82°C" as "C°82".
+            catalog = {key: said.replace('{', '\u200e{') if isinstance(said, str) else said
+                       for key, said in catalog.items()}
         catalog['dir'] = 'rtl' if lang.split('_')[0] in RTL else 'ltr'
         catalog['lang'] = lang.replace('_', '-')
         _catalogs[lang] = catalog
@@ -1675,6 +1680,17 @@ def kpis(items):
         f'<div class="kpi"><b>{v}</b><span>{esc(k)}</span>{x}</div>' for k, v, x in items) + '</div>'
 
 
+def ids_alert_only(settings):
+    """Whether Intrusion Detection is on and blocks nothing. OPNsense says it in `mode` - pcap, which only
+    watches, or netmap or divert, which block. Before its model 1.1.2 it was the box `ips`, which a configuration
+    taken over from then no longer holds: asked alone it reads as off on every firewall of today (#77)."""
+    general = settings.root.find('./OPNsense/IDS/general')
+    if general is None or general.findtext('enabled') != '1':
+        return False
+    mode = (general.findtext('mode') or '').strip()
+    return mode == 'pcap' if mode else general.findtext('ips') != '1'
+
+
 def infected_table(t, names, only=None):
     """the devices that tried to reach a command-and-control list (infected.json), or nothing; only:
     the one address shown"""
@@ -1831,7 +1847,7 @@ def build_report(settings, sched, start, end):
             if down_now:
                 issues.append(('warn', t['i_vpn_down'].format(n=len(down_now))))
             body = kpis([
-                (t['tunnels_up'], f'{len(vpn["tunnels"]) - len(down_now)} / {len(vpn["tunnels"])}', ''),
+                (t['tunnels_up'], f'⁦{len(vpn["tunnels"]) - len(down_now)} / {len(vpn["tunnels"])}⁩', ''),
                 (t['vpn_outages'], f'{sum(x["outages"] for x in vpn["tunnels"]):,}', ''),
                 (t['users_now'], f'{len(vpn["sessions"]):,}', ''),
             ])
@@ -1914,8 +1930,7 @@ def build_report(settings, sched, start, end):
         body += table(t, [t['address'], t['times']], [
             [f'<span class="ltr">{esc(ip)}</span>', f'{n:,}'] for ip, n in ids['out_hosts']])
     body += infected_table(t, names, only)
-    ids_general = settings.root.find('./OPNsense/IDS/general')
-    if ids_general is not None and ids_general.findtext('enabled') == '1' and ids_general.findtext('ips') != '1':
+    if ids_alert_only(settings):
         body += f'<p class="muted">{esc(t["ids_note"])}</p>'
     parts['security'] = body
 

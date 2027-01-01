@@ -83,6 +83,20 @@
 
         let status_text = {};
 
+        /* What each alert channel answered, kept in the history as "mail: sent; webhook: not set; ntfy: HTTP 503": the
+           channels' names and the plugin's own two answers in the page's language, another as the server gave it. */
+        const channel_names = {'mail': "{{ lang._('Mail') }}", 'webhook': "{{ lang._('Webhook') }}", 'ntfy': 'ntfy'};
+        const channel_answers = {'sent': "{{ lang._('Sent') }}", 'not set': "{{ lang._('not set') }}"};
+        function answered(detail) {
+            const text = detail === null || detail === undefined ? '' : String(detail);
+            const said = text.split(/; (?=(?:mail|webhook|ntfy): )/).map(function (part) {
+                return /^(mail|webhook|ntfy): ([^]*)$/.exec(part);
+            });
+            return said.every(Boolean) ? said.map(function (one) {
+                return '<bdi>' + escaped(channel_names[one[1]] + ': ' + (channel_answers[one[2]] || one[2])) + '</bdi>';
+            }).join(' &middot; ') : '<bdi>' + escaped(text) + '</bdi>';
+        }
+
         /* Summary cards above the tabs, as on the appliance's other pages: the schedules, the last
            report, what was sent, and where the mail goes out from. */
         function card(cls, icon, key, value, sub) {
@@ -116,7 +130,8 @@
                 const host = plain(general.smtp_host || '');
                 $('#nr-cards').empty()
                     .append(card(enabled ? 'ok' : 'warn', 'fa-calendar', "{{ lang._('Schedules') }}",
-                        enabled + ' / ' + rows.length, "{{ lang._('enabled') }}"))
+                        /* U+2066, U+2069: a page from right to left would write "3 / 4" as "4 / 3" */
+                        '\u2066' + enabled + ' / ' + rows.length + '\u2069', "{{ lang._('enabled') }}"))
                     .append(card(last === null ? '' : (last.status === 'failed' ? 'bad' : 'ok'), 'fa-envelope-o',
                         "{{ lang._('Last report') }}", last === null ? "{{ lang._('None yet') }}" : (status_text[last.status] || last.status),
                         last === null ? '' : plain(last.time)))
@@ -286,21 +301,16 @@
                 btn.find('i').addClass('fa fa-spinner fa-pulse');
                 ajaxCall('/api/netreport/service/test_alert', {}, function (data) {
                     btn.find('i').removeClass('fa fa-spinner fa-pulse');
-                    const names = {'mail': "{{ lang._('Mail') }}", 'webhook': "{{ lang._('Webhook') }}", 'ntfy': 'ntfy'};
                     let message = '';
                     let sent = 0;
                     if (data && data.status === 'ok') {
                         message = "{{ lang._('What each alert channel answered:') }}" + '<br/><br/>';
                         ['mail', 'webhook', 'ntfy'].forEach(function (channel) {
                             const result = data[channel] || '';
-                            let shown = result;
                             if (result === 'sent') {
-                                shown = "{{ lang._('Sent') }}";
                                 sent += 1;
-                            } else if (result === 'not set') {
-                                shown = "{{ lang._('not set') }}";
                             }
-                            message += '<b>' + names[channel] + '</b>: ' + escaped(shown) + '<br/>';
+                            message += '<b>' + channel_names[channel] + '</b>: ' + escaped(channel_answers[result] || result) + '<br/>';
                         });
                     } else {
                         message = escaped((data && data.detail) || "{{ lang._('No response from the report script.') }}");
@@ -334,6 +344,9 @@
                             status: function (column, row) {
                                 const cls = row.status === 'failed' ? 'text-danger' : (row.status === 'skipped' ? 'text-muted' : 'text-success');
                                 return '<span class="' + cls + '">' + (status_text[row.status] || row.status) + '</span>';
+                            },
+                            detail: function (column, row) {
+                                return answered(row.detail);
                             },
                             view: function (column, row) {
                                 if (!row.archive) {
@@ -426,7 +439,7 @@
                     <th data-column-id="subject" data-type="string">{{ lang._('Subject') }}</th>
                     <th data-column-id="recipients" data-type="string">{{ lang._('Recipients') }}</th>
                     <th data-column-id="status" data-formatter="status" data-width="7em">{{ lang._('Status') }}</th>
-                    <th data-column-id="detail" data-type="string">{{ lang._('Details') }}</th>
+                    <th data-column-id="detail" data-formatter="detail">{{ lang._('Details') }}</th>
                     <th data-column-id="archive" data-formatter="view" data-sortable="false" data-width="5em"></th>
                 </tr>
             </thead>

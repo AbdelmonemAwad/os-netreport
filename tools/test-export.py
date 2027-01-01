@@ -324,6 +324,13 @@ check('the gateways\' outages in the period, each gateway\'s in its row',
 check('... and together where attention is needed', ('warn', nr.texts('en_US')['i_outages'].format(n=2)) in issues4, True)
 nr.gateway_status, nr.gateway_events = (lambda: []), (lambda s, e: {})
 
+# the tunnels that are up, of how many there are: written from right to left "1 / 2" would read "2 / 1"
+no_vpn, nr.vpn_report = nr.vpn_report, lambda st, s, e: {'tunnels': [
+    {'name': name, 'up': up, 'since': None, 'outages': 0, 'down': 0} for name, up in (('Branch', True), ('Office', False))],
+    'log_since': None, 'sessions': []}
+check('the tunnels up, of all: kept in one piece', '<b>\u20661 / 2\u2069</b>' in nr.build_report(s, dict(PLAIN, sections='vpn'), start, end)[1], True)
+nr.vpn_report = no_vpn
+
 # ---------------------------------------------------------------- the page as blocks, CSV, PDF
 
 blocks, lang, direction = nr.report_blocks(page)

@@ -306,6 +306,11 @@ const history = grids['#grid-history'];
 check('history: a sent report whose copy is kept has a button for it, one without has none',
     [history.options.formatters.view({}, {archive: ''}), /data-file="20261118-080000-11111111\.html"/.test(
         history.options.formatters.view({}, {archive: '20261118-080000-11111111.html'}))], ['', true]);
+check("history: the channels' names and the plugin's own answers in the page's language, a server's as it came",
+    ['mail: sent; webhook: not set; ntfy: HTTP 503; try later', 'watchdog: 3 resets dropped unsent', '<b>', null].map(function (said) {
+        return history.options.formatters.detail({}, {detail: said});
+    }), ['<bdi>Mail: Sent</bdi> &middot; <bdi>Webhook: not set</bdi> &middot; <bdi>ntfy: HTTP 503; try later</bdi>',
+        '<bdi>watchdog: 3 resets dropped unsent</bdi>', '<bdi>&lt;b&gt;</bdi>', '<bdi></bdi>']);
 $('#grid-history').fire('loaded.rs.jquery.bootgrid');
 $('.command-view').data('file', '20261118-080000-11111111.html');
 const view = '/api/netreport/service/view/20261118-080000-11111111.html';
