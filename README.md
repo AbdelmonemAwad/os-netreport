@@ -24,6 +24,10 @@ A plugin that emails a summary of your network on a schedule: how much data went
 internet connection, whether the gateways dropped, what the DNS blocklists caught, what the IDS
 saw, which devices were busiest, and how the firewall itself is doing.
 
+**How to use its page**, tab by tab, with pictures and what each value means:
+[the user guide](https://npuforge.org/docs/manual/network-report/), and
+[the same in Arabic](https://npuforge.org/ar/manual/network-report/).
+
 I wanted something I could read over coffee instead of opening five pages of the GUI every
 morning, so the report is a single HTML mail with the things that need attention at the top.
 
